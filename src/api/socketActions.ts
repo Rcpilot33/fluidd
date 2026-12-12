@@ -2,7 +2,7 @@ import Vue from 'vue'
 import { Globals, Waits } from '@/globals'
 import type { EmitOptions, RequestOptions } from '@/plugins/socketClient'
 import { consola } from 'consola'
-import type { K2Fan } from '@/store/k2Device/types'
+import type { K2Fan, K2FilamentAction } from '@/store/k2Device/types'
 
 const baseEmit = async <
   M extends Moonraker.Method,
@@ -28,9 +28,13 @@ export const SocketActions = {
     return baseEmit('server.k2_device.fan', { params: { fan, speed } })
   },
 
-  serverK2DeviceFilament (boxId: number, slotId: number, action: 'feed' | 'retract') {
+  serverK2DeviceCatalog () {
+    return baseEmit('server.k2_device.catalog', {})
+  },
+
+  serverK2DeviceFilament (boxId: number, slotId: number, command: K2FilamentAction) {
     return baseEmit('server.k2_device.filament', {
-      params: { box_id: boxId, slot_id: slotId, action }
+      params: { box_id: boxId, slot_id: slotId, ...command }
     })
   },
 

@@ -2,6 +2,49 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.38.3](https://github.com/Rcpilot33/fluidd/compare/v1.37.6...v1.38.3) (2026-12-12)
+
+### Upgrading from K2 Fluidd 1.37.6
+
+You can update Fluidd first. With the existing K2 Improvements bridge, fan
+controls, spool details, Load and Unload continue to work. Fluidd hides the
+new filament editor and RFID scan controls until the matching bridge is
+installed. When the K2 Improvements update is available, apply its pending
+Fluidd update while the printer is idle to enable those controls.
+
+### Filament and CFS
+
+* Switch between up to four CFS units using the color and humidity indicators. The external spool holder stays visible.
+* See the filament color across the spool face and the remaining amount on the outer ring. Select the spool to Load or Unload.
+* With the updated bridge, use the eye to view RFID details, the circular arrow to confirm a rescan, or the pencil to choose a manual profile and color. Use Reset followed by Save to clear a manual assignment.
+* The updated bridge checks the selected spool again before Load or Unload. If the spool changes, select it again. During printing and pauses, spool details remain available while filament changes and rescans stay disabled.
+
+### Other changes
+
+* Integrate upstream Fluidd 1.38.2.
+* Open the enabled Front camera by default and keep your camera choice for the session.
+* Hide the stock Z-offset macro when Cartographer is configured. Detect Cartographer updates when only the K2 build metadata changes.
+
+## [1.38.3-rc.6] (2026-12-12)
+
+### K2 integration testing
+
+* Send the selected spool revision with Load and Unload so the updated K2 bridge
+  can reject a command if the slot changed before the request arrived.
+
+## [1.38.3-rc.5] (2026-12-12)
+
+### K2 integration testing
+
+* Keep spool faces in their filament color at all levels. Show the remaining amount on the outer ring.
+* Clear manual selections with Reset and apply the change only on Save with the matching bridge.
+
+## [1.38.3-rc.4] (2026-12-12)
+
+### K2 integration testing
+
+* Separate spool selection from RFID details, manual profile editing and confirmed RFID scans. Editing and scanning require the updated K2 device bridge.
+
 ## [1.38.3-rc.3] (2026-12-12)
 
 ### K2 integration testing

@@ -53,35 +53,80 @@
           </button>
         </div>
         <div class="k2-slots">
-          <button
+          <div
             v-for="{ label, slot } in positions"
             :key="label"
-            type="button"
             class="k2-slot"
-            :aria-pressed="!!slot && selectedSlot === slot"
-            :disabled="sending || !slot?.occupied"
-            @click="selectSlot(slot)"
+            :class="{ 'k2-selected': !!slot && selectedSlot === slot }"
           >
-            <span class="k2-label">{{ label }}</span>
+            <button
+              v-if="slot && !slot.external && slot.revision"
+              type="button"
+              class="k2-label k2-scan"
+              :title="scanTitle(slot)"
+              :aria-label="$t('app.k2.label.scan', { slot: label }).toString()"
+              :disabled="!canScan(slot)"
+              @click="openDialog(slot, true)"
+            >
+              <svg
+                viewBox="0 0 44 44"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M40 22a18 18 0 1 1-5-12l-7-1m7 1V3" />
+              </svg>
+              {{ label }}
+            </button>
             <span
-              class="k2-spool"
-              aria-hidden="true"
-              :class="{
-                'k2-vacant': !slot?.occupied,
-                'k2-unknown': slot?.occupied && slot.percent == null
-              }"
-              :style="spoolStyle(slot)"
-            />
-            <strong>{{ slot?.occupied ? slot.material : $t('app.k2.label.empty') }}</strong>
-            <span
-              v-if="slot?.occupied && slot.percent != null"
-              class="k2-remaining"
-            >{{ slot.percent }}%</span>
-            <span
-              v-if="slot?.occupied && slot.name"
-              class="k2-name"
-            >{{ slot.name }}</span>
-          </button>
+              v-else
+              class="k2-label"
+            >{{ label }}</span>
+            <button
+              type="button"
+              class="k2-select"
+              :aria-pressed="!!slot && selectedSlot === slot"
+              :title="slot?.occupied && slot.has_color !== false ? slot.color : undefined"
+              :aria-label="$t('app.k2.label.select', { slot: label }).toString()"
+              :disabled="sending || !slot?.occupied"
+              @click="selectSlot(slot)"
+            >
+              <span
+                class="k2-spool"
+                aria-hidden="true"
+                :class="{
+                  'k2-vacant': !slot?.occupied,
+                  'k2-unknown': slot?.occupied && slot.percent == null
+                }"
+                :style="spoolStyle(slot)"
+              />
+              <strong>{{ slot?.occupied ? slot.material : $t('app.k2.label.empty') }}</strong>
+              <span
+                v-if="slot?.occupied && slot.percent != null"
+                class="k2-remaining"
+              >{{ slot.percent }}%</span>
+              <span
+                v-if="slot?.occupied && slot.name"
+                class="k2-name"
+              >{{ slot.name }}</span>
+            </button>
+            <button
+              v-if="slot && (slot.revision || slot.occupied)"
+              type="button"
+              class="k2-action"
+              :title="dialogTitle(slot, label)"
+              :aria-label="dialogTitle(slot, label)"
+              :disabled="sending || (!slot.source && !slot.occupied)"
+              @click="openDialog(slot)"
+            >
+              <v-icon size="21">
+                {{ slot.source === 'rfid' ? '$eye' : slot.revision ? '$pencil' : '$mmuError' }}
+              </v-icon>
+            </button>
+          </div>
         </div>
         <div class="k2-footer my-3">
           <span role="status">
@@ -93,15 +138,6 @@
             </template>
             <template v-else>{{ $t('app.k2.msg.select_slot') }}</template>
           </span>
-          <app-btn
-            v-if="selectedSlot"
-            small
-            text
-            color="primary"
-            @click="details = true"
-          >
-            {{ $t('app.k2.btn.details') }}
-          </app-btn>
         </div>
         <div class="k2-footer">
           <app-btn
@@ -127,50 +163,14 @@
             {{ $t(device.auto_refill ? 'app.general.label.on' : 'app.general.label.off') }}
           </span>
         </div>
-        <v-dialog
-          v-if="selectedSlot"
-          v-model="details"
-          max-width="400"
-        >
-          <v-card>
-            <v-card-title>
-              {{ selectedSlot.external ? $t('app.k2.label.external') : selectedSlot.label }}
-              · {{ $t('app.k2.btn.details') }}
-            </v-card-title>
-            <v-card-text>
-              <dl class="k2-details">
-                <dt>{{ $t('app.k2.label.material') }}</dt>
-                <dd>{{ selectedSlot.material }}</dd>
-                <template v-if="selectedSlot.name">
-                  <dt>{{ $t('app.k2.label.name') }}</dt>
-                  <dd>{{ selectedSlot.name }}</dd>
-                </template>
-                <dt>{{ $t('app.k2.label.color') }}</dt>
-                <dd>
-                  <span
-                    class="k2-color"
-                    :style="{ backgroundColor: selectedSlot.color }"
-                  />
-                  {{ selectedSlot.color }}
-                </dd>
-                <template v-if="selectedSlot.percent != null">
-                  <dt>{{ $t('app.k2.label.remaining') }}</dt>
-                  <dd>{{ selectedSlot.percent }}%</dd>
-                </template>
-                <template v-if="!selectedSlot.external && activeUnit?.humidity != null">
-                  <dt>{{ $t('app.k2.label.humidity') }}</dt>
-                  <dd>{{ activeUnit.humidity }}%</dd>
-                </template>
-              </dl>
-            </v-card-text>
-            <v-card-actions>
-              <v-spacer />
-              <app-btn @click="details = false">
-                {{ $t('app.general.btn.close') }}
-              </app-btn>
-            </v-card-actions>
-          </v-card>
-        </v-dialog>
+        <k2-slot-dialog
+          v-if="dialogSlot"
+          :spool="dialogSlot"
+          :scan="scan"
+          :enabled="scan ? canScan(dialogSlot) : idle && !sending"
+          @close="target = null"
+          @submit="submit"
+        />
       </template>
     </v-card-text>
   </collapsable-card>
@@ -180,14 +180,61 @@
 import { Component, Mixins, Watch } from 'vue-property-decorator'
 import K2DeviceMixin from '@/mixins/k2-device'
 import { SocketActions } from '@/api/socketActions'
-import type { K2Slot } from '@/store/k2Device/types'
-import { getCfsUnits, sameFilament, spoolStyle } from '@/util/k2-filament'
+import K2SlotDialog from './K2SlotDialog.vue'
+import type { K2FilamentAction, K2Slot } from '@/store/k2Device/types'
+import { getCfsUnits, sameFilament, sameSlot, spoolStyle } from '@/util/k2-filament'
 
-@Component
+@Component({ components: { K2SlotDialog } })
 export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
   unitId: number | null = null
   selected: K2Slot | null = null
-  details = false
+  target: K2Slot | null = null
+  scan = false
+
+  get dialogSlot () {
+    const target = this.target
+    if (!target || !this.deviceReady) return
+    return this.positions.find(({ slot }) => slot && sameSlot(slot, target))?.slot
+  }
+
+  @Watch('dialogSlot')
+  onDialogSlotChange () {
+    if (!this.dialogSlot) this.target = null
+  }
+
+  canScan (slot: K2Slot) {
+    return !!(slot.source && slot.revision && !slot.external && this.device.can_scan && this.idle && !this.sending)
+  }
+
+  scanTitle (slot: K2Slot) {
+    return this.canScan(slot)
+      ? this.$t('app.k2.label.scan', { slot: slot.label }).toString()
+      : this.$t('app.k2.msg.path').toString()
+  }
+
+  dialogTitle (slot: K2Slot, label: string) {
+    return this.$t(slot.revision && slot.source !== 'rfid' ? 'app.k2.label.edit' : 'app.k2.label.details', { slot: label }).toString()
+  }
+
+  openDialog (slot: K2Slot, scan = false) {
+    this.scan = scan
+    this.target = slot
+  }
+
+  submit (command: K2FilamentAction) {
+    const slot = this.dialogSlot
+    if (!slot || !this.idle || this.sending) return
+    if (command.action === 'scan') {
+      if (!this.canScan(slot)) return
+    } else {
+      if (slot.source !== 'manual' || (command.action !== 'edit' && command.action !== 'clear')) return
+      if (command.action === 'clear' && !slot.can_clear) return
+    }
+    this.target = null
+    return this.sendDeviceCommand(() => SocketActions.serverK2DeviceFilament(
+      slot.box_id, slot.slot_id, command
+    ))
+  }
 
   get units () {
     return getCfsUnits(this.device.slots)
@@ -231,7 +278,7 @@ export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
 
   selectSlot (slot?: K2Slot) {
     this.selected = slot?.occupied ? slot : null
-    this.details = false
+    this.target = null
   }
 
   @Watch('selectedSlot')
@@ -250,7 +297,7 @@ export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
     const slot = this.selectedSlot
     if (!this.canMove || !slot) return
     return this.sendDeviceCommand(() => SocketActions.serverK2DeviceFilament(
-      slot.box_id, slot.slot_id, action
+      slot.box_id, slot.slot_id, { action, revision: slot.revision }
     ))
   }
 }
@@ -276,17 +323,17 @@ export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
   gap: 10px;
   padding: 8px 4px;
 }
-.k2-unit[aria-pressed="true"], .k2-slot[aria-pressed="true"] {
+.k2-unit[aria-pressed="true"], .k2-selected {
   border-color: var(--v-primary-base);
   box-shadow: inset 0 0 0 1px var(--v-primary-base);
   background: rgba(128, 128, 128, .1);
 }
-.k2-unit[aria-pressed="true"] strong, .k2-slot[aria-pressed="true"] .k2-label { color: var(--v-primary-base); }
-.k2-unit:focus-visible, .k2-slot:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.k2-unit:enabled:hover, .k2-slot:enabled:hover { background: rgba(128, 128, 128, .16); }
+.k2-unit[aria-pressed="true"] strong, .k2-selected .k2-label { color: var(--v-primary-base); }
+.k2-unit:focus-visible, .k2-slot button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.k2-unit:enabled:hover, .k2-slot button:enabled:hover { background: rgba(128, 128, 128, .16); }
 .k2-humidity { font-size: 12px; }
 .k2-dots, .k2-humidity { display: inline-flex; align-items: center; gap: 3px; }
-.k2-dots span, .k2-color, .k2-spool {
+.k2-dots span, .k2-spool {
   display: inline-block;
   border-radius: 50%;
   border: 1px solid #999;
@@ -299,15 +346,22 @@ export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 10px 4px;
+  padding: 4px;
+  text-align: center;
   overflow-wrap: anywhere;
   line-height: 1.3;
   gap: 4px;
 }
 .k2-slot:only-child { grid-column: 1 / -1; }
 .k2-slot:first-child { border-style: dashed; }
-.k2-slot:disabled { opacity: .65; }
-.k2-label { display: grid; align-items: center; min-height: 2.6em; font-weight: 600; }
+.k2-slot button { color: inherit; border-radius: 6px; }
+.k2-slot button:disabled { opacity: .58; cursor: default; }
+.k2-select { display: flex; flex-direction: column; align-items: center; width: 100%; gap: 4px; }
+.k2-label { display: grid; align-items: center; height: 44px; font-weight: 600; }
+.k2-scan { position: relative; width: min(44px, 100%); }
+.k2-scan svg { position: absolute; width: 100%; }
+.k2-action { margin-top: auto; width: min(44px, 100%); height: 38px; }
+.k2-action:disabled { opacity: .35; }
 .k2-spool {
   display: grid;
   place-items: center;
@@ -319,11 +373,21 @@ export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
 }
 .k2-spool:not(.k2-vacant) {
   background: conic-gradient(var(--k2-filament) var(--k2-remaining), var(--k2-track) 0);
-  box-shadow: inset 0 0 0 5px rgba(255, 255, 255, .13);
+}
+/* Only the outer ring measures remaining filament. The face always shows its color. */
+.k2-spool:not(.k2-vacant)::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 78%;
+  aspect-ratio: 1;
+  background: var(--k2-filament);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #888, 0 0 0 2px #303236;
 }
 .k2-spool:not(.k2-vacant)::after {
   content: '';
-  width: 32%;
+  grid-area: 1 / 1;
+  width: 28%;
   aspect-ratio: 1;
   background: #373737;
   border: 1px solid #999;
@@ -337,17 +401,14 @@ export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
   content: '?';
   display: grid;
   place-items: center;
-  width: 52%;
+  width: 42%;
   font-weight: bold;
   color: white;
-  box-shadow: 0 0 0 3px var(--k2-filament);
 }
 .k2-name, .k2-remaining { font-size: 12px; }
 .k2-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .k2-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .k2-refill { margin-left: auto; }
-.k2-details { display: grid; grid-template-columns: auto 1fr; gap: 12px; overflow-wrap: anywhere; }
-.k2-details dd { text-align: end; font-weight: bold; }
 @container (max-width: 650px) {
   .k2-units { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .k2-unit:only-child { grid-column: 1 / -1; }
@@ -367,7 +428,7 @@ export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
 @container (max-width: 325px) {
   .k2-unit { display: grid; grid-template-columns: auto auto; column-gap: 10px; padding: 4px; }
   .k2-dots { grid-row: 2; grid-column: 1 / -1; justify-content: center; gap: 6px; }
-  .k2-slot:disabled strong { font-size: 10px; letter-spacing: 0; }
+  .k2-select:disabled strong { font-size: 10px; letter-spacing: 0; }
   .k2-refill { margin-left: 0; }
 }
 </style>

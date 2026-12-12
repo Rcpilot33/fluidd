@@ -20,9 +20,14 @@ export function getCfsUnits (slots: K2Slot[]) {
 }
 
 // A refreshed snapshot can change remaining quantity without changing the spool.
-export function sameFilament (a: K2Slot, b: K2Slot) {
-  return a.occupied && b.occupied && a.box_id === b.box_id && a.slot_id === b.slot_id &&
+export function sameSlot (a: K2Slot, b: K2Slot) {
+  return a.revision === b.revision && a.source === b.source && a.occupied === b.occupied &&
+    a.box_id === b.box_id && a.slot_id === b.slot_id &&
     a.external === b.external && a.material === b.material && a.name === b.name && a.color === b.color
+}
+
+export function sameFilament (a: K2Slot, b: K2Slot) {
+  return a.occupied && sameSlot(a, b)
 }
 
 // Missing percentages are common for the external holder. Zero is a real reading.

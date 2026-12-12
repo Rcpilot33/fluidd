@@ -1,5 +1,5 @@
 import { getCfsHumidity } from '../k2-humidity'
-import { getCfsUnits, sameFilament, spoolStyle } from '@/util/k2-filament'
+import { getCfsUnits, sameFilament, sameSlot, spoolStyle } from '@/util/k2-filament'
 import type { K2Slot } from '@/store/k2Device/types'
 
 const slot = (boxId: number, slotId: number, humidity: number | null): K2Slot => ({
@@ -32,6 +32,18 @@ describe('CFS humidity readings', () => {
 })
 
 describe('CFS selection', () => {
+  it('allows a blank holder editor without selecting it for movement', () => {
+    const blank = { ...slot(0, 0, null), occupied: false, revision: 'holder' }
+    expect(sameSlot(blank, { ...blank })).toBe(true)
+    expect(sameFilament(blank, blank)).toBe(false)
+    expect(sameSlot(blank, { ...blank, revision: 'replacement' })).toBe(false)
+  })
+
+  it('invalidates the target when RFID replaces a matching manual profile', () => {
+    const spool = slot(2, 0, 15)
+    expect(sameFilament({ ...spool, source: 'manual' }, { ...spool, source: 'rfid' })).toBe(false)
+  })
+
   it('keeps physical positions for partial, unsorted units and excludes the holder', () => {
     const d = slot(4, 3, null)
     const a = slot(4, 0, 0)

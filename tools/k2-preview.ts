@@ -67,6 +67,30 @@ for (let boxId = 2; boxId <= unitCount; boxId++) {
     humidity: 5 + 5 * boxId
   })))
 }
+const catalog = {
+  profiles: [
+    { key: 'asa', brand: 'iSanmate', material: 'ASA', name: 'iSanmate ASA User', min_temp: 240, max_temp: 280, pressure: 0.04 },
+    { key: 'abs', brand: 'Creality', material: 'CR-ABS', name: 'Creality CR-ABS User', min_temp: 240, max_temp: 280, pressure: 0.04 },
+    { key: 'pla', brand: 'Creality', material: 'Hyper-PLA', name: 'Creality Hyper-PLA User', min_temp: 190, max_temp: 240, pressure: 0.044 },
+    { key: 'petg', brand: 'Sunlu', material: 'PETG-HS', name: 'Sunlu PETG-HS User', min_temp: 230, max_temp: 260, pressure: 0.05 }
+  ],
+  colors: ['#000000', '#777777', '#FFFFFF', '#FF0000', '#F38526', '#FFDB30', '#13CE57', '#183AFF', '#9129BD', '#F387BE']
+}
+if (!params.has('legacy')) {
+  status.can_scan = true
+  for (const slot of status.slots) {
+    if (slot.label === '2A') Object.assign(slot, { material: 'CR-ABS', name: 'Creality CR-ABS User', color: '#000000' })
+    const profile = catalog.profiles.find(p => p.name === slot.name)
+    const manual = slot.external || (slot.label === '1A' && params.has('manual'))
+    slot.can_clear = manual && slot.occupied
+    slot.source = manual ? 'manual' : slot.occupied ? 'rfid' : null
+    slot.revision = 'original'
+    slot.brand = profile?.brand ?? (slot.occupied ? 'Sunlu' : '')
+    slot.min_temp = profile?.min_temp
+    slot.max_temp = profile?.max_temp
+    slot.pressure = profile?.pressure
+  }
+}
 const update = () => store.commit('k2Device/setStatus', structuredClone(status))
 update()
 setInterval(update, 2000)
@@ -75,8 +99,30 @@ SocketActions.serverK2DeviceFan = async (fan, speed) => {
   update()
   return { sent: true }
 }
-SocketActions.serverK2DeviceFilament = async (boxId, slotId, action) => {
-  console.info('Simulated filament command', boxId, slotId, action)
+SocketActions.serverK2DeviceCatalog = async () => structuredClone(catalog)
+SocketActions.serverK2DeviceFilament = async (boxId, slotId, command) => {
+  console.info('Simulated filament command', boxId, slotId, command.action)
+  const slot = status.slots.find(s => s.box_id === boxId && s.slot_id === slotId)
+  if (slot && command.action === 'edit') {
+    Object.assign(slot, catalog.profiles.find(p => p.key === command.profile), {
+      revision: command.profile + command.color, occupied: true, color: command.color, can_clear: true
+    })
+  }
+  if (slot && command.action === 'clear') {
+    Object.assign(slot, {
+      revision: 'empty',
+      material: '',
+      brand: '',
+      name: '',
+      color: '',
+      occupied: false,
+      percent: null,
+      pressure: null,
+      min_temp: null,
+      max_temp: null,
+      can_clear: false
+    })
+  }
   status.pending = true
   status.can_feed = false
   update()

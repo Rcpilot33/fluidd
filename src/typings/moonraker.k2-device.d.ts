@@ -11,12 +11,15 @@ declare namespace Moonraker {
       },
       result: { sent: boolean }
     },
+    'server.k2_device.catalog': {
+      params: undefined,
+      result: import('../store/k2Device/types').K2Catalog
+    },
     'server.k2_device.filament': {
       params: {
         box_id: number,
-        slot_id: number,
-        action: 'feed' | 'retract'
-      },
+        slot_id: number
+      } & import('../store/k2Device/types').K2FilamentAction,
       result: { sent: boolean }
     }
   }

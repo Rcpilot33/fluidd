@@ -17,14 +17,29 @@ app:
       remaining: Remaining
       humidity: Humidity
       auto_refill: Auto refill
+      brand: Brand
+      type: Type
+      temperature: Nozzle temperature
+      pressure: Pressure advance
+      scan: Read RFID tag for {slot}
+      edit: Edit filament for {slot}
+      details: View details for {slot}
+      select: Select {slot} for Load or Unload
     btn:
       load: Load
       unload: Unload
       details: Details
+      scan: Read RFID
+      reset: Reset
     msg:
       unavailable: Creality device data is unavailable. Controls resume when the printer reconnects.
       no_slots: No filament slots reported by the printer.
-      select_slot: Select a filament slot, then choose Load or Unload.
+      select_slot: Select a spool, then choose Load or Unload.
+      scan: The CFS will move filament in {slot} to read its RFID tag. Keep the filament path clear.
+      path: RFID reading requires a clear filament path and an idle printer.
+      readonly: The printer read this spool from an RFID tag. Its details are read-only.
+      clear: Save to clear the manual filament assignment for {slot}. The spool will stay in place.
+      catalog: No usable filament profiles or colors are available from the printer.
       pending: Command sent. Waiting for the printer; controls are temporarily locked.
       busy: Filament controls require fresh data and an idle printer.
       command_sent: Command sent to the printer.
