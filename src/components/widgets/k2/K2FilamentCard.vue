@@ -165,10 +165,7 @@
             </v-card-text>
             <v-card-actions>
               <v-spacer />
-              <app-btn
-                text
-                @click="details = false"
-              >
+              <app-btn @click="details = false">
                 {{ $t('app.general.btn.close') }}
               </app-btn>
             </v-card-actions>

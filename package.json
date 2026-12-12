@@ -1,6 +1,6 @@
 {
   "name": "fluidd",
-  "version": "1.38.3-rc.2",
+  "version": "1.38.3-rc.3",
   "private": true,
   "type": "module",
   "description": "fluidd, a klipper web client.",

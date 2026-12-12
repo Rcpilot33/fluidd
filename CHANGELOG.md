@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.38.3-rc.3] (2026-12-12)
+
+### K2 integration testing
+
+* Make the Close button in filament details readable in light and dark themes.
+
 ## [1.38.3-rc.2] (2026-12-11)
 
 ### K2 integration testing

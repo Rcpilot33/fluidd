@@ -1,6 +1,6 @@
 # K2 dashboard and settings consolidation
 
-Use Fluidd branch `k2-integration-testing` for the v1.38.3-rc.2 candidate based
+Use Fluidd branch `k2-integration-testing` for the v1.38.3-rc.3 candidate based
 on upstream v1.38.2. The production Fluidd branch is `k2`.
 
 The complete UI includes Bed Assist, Global Carto Scan/Touch, Global No-Carto,
@@ -55,6 +55,8 @@ On the test printer check:
 - External spool and CFS slot IDs, colors, materials, humidity, and empty slots.
 - The external holder stays visible. Each unit shows A through D on one row.
 - Changing units or replacing a spool clears the selection. Details is read-only.
+- In both light and dark themes, check that Close is legible and dismisses
+  Details without changing the selected spool.
 - Selecting a slot sends no command. Load and Unload use feed and retract.
 - Front opens by default. All and individual camera selections work until reload.
 - The stock global Z-offset macro is hidden when Cartographer is configured.
