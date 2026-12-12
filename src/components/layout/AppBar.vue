@@ -25,10 +25,9 @@
       </app-btn>
 
       <v-toolbar-title class="printer-title text--secondary">
-        <router-link
-          v-safe-html="instanceName"
-          :to="{ name: 'home' }"
-        />
+        <router-link :to="{ name: 'home' }">
+          {{ instanceName }}
+        </router-link>
       </v-toolbar-title>
     </div>
 
@@ -50,11 +49,13 @@
               :disabled="!klippyReady"
               v-bind="attrs"
               class="mx-1"
-              color=""
+              color="error"
+              rounded
+              :aria-label="$t('app.general.tooltip.estop')"
               v-on="on"
               @click="emergencyStop()"
             >
-              <v-icon color="error">
+              <v-icon color="white">
                 $estop
               </v-icon>
             </app-btn>
@@ -240,7 +241,7 @@ import UserPasswordDialog from '@/components/settings/auth/UserPasswordDialog.vu
 import PendingChangesDialog from '@/components/settings/PendingChangesDialog.vue'
 import AppSaveConfigAndRestartBtn from './AppSaveConfigAndRestartBtn.vue'
 import AppUploadAndPrintBtn from './AppUploadAndPrintBtn.vue'
-import { defaultState } from '@/store/layout/state'
+import { createState } from '@/store/layout/state'
 import StateMixin from '@/mixins/state'
 import ServicesMixin from '@/mixins/services'
 import FilesMixin from '@/mixins/files'
@@ -270,10 +271,6 @@ export default class AppBar extends Mixins(StateMixin, ServicesMixin, FilesMixin
 
   get instanceName (): string {
     return this.$typedState.config.uiSettings.general.instanceName
-  }
-
-  get hasUpdates (): boolean {
-    return this.$typedGetters['version/hasUpdates']
   }
 
   get saveConfigPending (): boolean {
@@ -406,7 +403,7 @@ export default class AppBar extends Mixins(StateMixin, ServicesMixin, FilesMixin
       ? this.$route.name
       : undefined
     const layoutDefaultState = pathLayout
-      ? defaultState().layouts[pathLayout]
+      ? createState().layouts[pathLayout]
       : this.$typedGetters['layout/getLayout']('dashboard')!
 
     const toReset = pathLayout ?? this.$typedGetters['layout/getSpecificLayoutName']
@@ -439,7 +436,7 @@ export default class AppBar extends Mixins(StateMixin, ServicesMixin, FilesMixin
   handleResetDefaultLayout () {
     this.$typedDispatch('layout/onLayoutChange', {
       name: 'dashboard',
-      value: defaultState().layouts.dashboard
+      value: createState().layouts.dashboard
     })
   }
 

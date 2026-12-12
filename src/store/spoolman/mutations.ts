@@ -1,10 +1,11 @@
 import { markRaw } from 'vue'
 import type { MutationTree } from 'vuex'
-import { defaultState } from './state'
+import { createState } from './state'
 import type {
   SpoolmanState,
   SpoolSelectionDialogState
 } from '@/store/spoolman/types'
+import type { HttpDiagnosticResult } from '@/util/http-endpoint-diagnostics'
 
 export const mutations = {
   /**
@@ -12,15 +13,15 @@ export const mutations = {
    */
   setReset (state) {
     state.socket?.close()
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
   },
 
-  setActiveSpool (state, payload: number) {
+  setActiveSpool (state, payload: number | null) {
     state.activeSpool = payload
   },
 
   setSpools (state, payload: Moonraker.Spoolman.Spool[]) {
-    state.spools = payload
+    state.spools = Object.freeze(payload)
   },
 
   setDialogState (state, payload: SpoolSelectionDialogState) {
@@ -28,7 +29,7 @@ export const mutations = {
   },
 
   setInfo (state, payload: Moonraker.Spoolman.Info) {
-    state.info = payload
+    state.info = Object.freeze(payload)
   },
 
   setCurrency (state, payload: Moonraker.Spoolman.Currency) {
@@ -42,5 +43,9 @@ export const mutations = {
   setSocket (state, payload: WebSocket | null) {
     state.socket?.close()
     state.socket = payload != null ? markRaw(payload) : null
+  },
+
+  setSocketDiagnostic (state, payload: HttpDiagnosticResult['kind'] | null) {
+    state.socketDiagnostic = payload
   }
 } satisfies MutationTree<SpoolmanState>

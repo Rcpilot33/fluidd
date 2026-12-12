@@ -11,24 +11,19 @@ export const getters = {
     return state.jobs
       .map((job): HistoryItem => {
         const { metadata, ...restOfJob } = job
+        const { filament_name, filament_type, ...restOfMetadata } = metadata
 
-        const item: HistoryItem = restOfJob
+        const item: HistoryItem = {
+          ...restOfJob,
+          metadata: restOfMetadata
+        }
 
-        if (metadata != null) {
-          const { filament_name, filament_type, ...restOfMetadata } = metadata
+        if (filament_name != null) {
+          item.metadata.filament_name = Vue.$filters.getStringArray(filament_name)
+        }
 
-          item.metadata = {
-            ...restOfMetadata,
-            modified: Vue.$filters.moonrakerDateAsUnixTime(metadata.modified)
-          }
-
-          if (filament_name != null) {
-            item.metadata.filament_name = Vue.$filters.getStringArray(filament_name)
-          }
-
-          if (filament_type != null) {
-            item.metadata.filament_type = Vue.$filters.getStringArray(filament_type)
-          }
+        if (filament_type != null) {
+          item.metadata.filament_type = Vue.$filters.getStringArray(filament_type)
         }
 
         return item
@@ -37,13 +32,21 @@ export const getters = {
   },
 
   /**
+   * Returns all history, indexed by job id.
+   */
+  getHistoryByIdMap: (state, getters) => {
+    const history: HistoryItem[] = getters.getHistory
+
+    return new Map(history.map(job => [job.job_id, job]))
+  },
+
+  /**
    * Return a history item given a job id.
    */
   getHistoryById: (state, getters) => (jobId: string) => {
-    const history: HistoryItem[] = getters.getHistory
+    const historyByIdMap: Map<string, HistoryItem> = getters.getHistoryByIdMap
 
-    return history
-      .find(job => job.job_id === jobId)
+    return historyByIdMap.get(jobId)
   },
 
   /**

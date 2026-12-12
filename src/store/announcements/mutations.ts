@@ -1,5 +1,5 @@
 import type { MutationTree } from 'vuex'
-import { defaultState } from './state'
+import { createState } from './state'
 import type { AnnouncementsState } from './types'
 
 export const mutations = {
@@ -7,15 +7,13 @@ export const mutations = {
    * Reset state
    */
   setReset (state) {
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
   },
 
-  setAnnouncementsList (state, payload: Moonraker.Announcements.ListResponse) {
-    if (payload.entries) {
-      state.entries = payload.entries
-    }
+  setAnnouncementsList (state, payload: Moonraker.Announcements.ListResponse | Moonraker.Announcements.UpdateEvent) {
+    state.entries = payload.entries
 
-    if (payload.feeds) {
+    if ('feeds' in payload) {
       state.feeds = payload.feeds
     }
   },

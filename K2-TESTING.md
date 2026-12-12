@@ -1,7 +1,7 @@
 # K2 dashboard and settings consolidation
 
-Work on `k2-dashboard-cards`, based on `k2`. Installer integration lives on
-K2-improvements branch `fluidd-ui-consolidation`. Neither branch is a release.
+Use Fluidd branch `k2-integration-testing` for the v1.38.3-rc.1 candidate based
+on upstream v1.38.2. The production Fluidd branch is `k2`.
 
 The complete UI includes Bed Assist, Global Carto Scan/Touch, Global No-Carto,
 Material Z-offset editors, the Creality camera service, K2 Fans, and K2 Filament/CFS.
@@ -30,7 +30,7 @@ For a development-only preview using simulated data and commands:
 pnpm run dev
 ```
 
-Open `/tools/k2-preview.html` on that development server. The preview never
+Open `/tools/k2-preview.html?cfs=4` on that development server. Set `cfs` to 0 through 4. The preview never
 connects to a printer. Its source and sample data are not in the production entry.
 
 ## Install and test
@@ -43,7 +43,7 @@ sh features/fluidd/install.sh --archive /absolute/path/fluidd.zip --nocam
 
 The installer also sets up the `k2_device` Moonraker bridge. Its GET status API
 and notifications supply slot snapshots and percentages. Fan commands use
-Moonraker G-code (`M106 P0/P1/P2` for Model/Case/Side). Feed/Retract uses Creality's
+Moonraker G-code (`M106 P0/P1/P2` for Model/Case/Side). Load/Unload uses Creality's
 native `feedInOrOut` command after validating both native and Klipper idle state.
 Disconnected/stale data, empty/unknown slots, printing, paused state and repeat
 movement requests are blocked. A sent command is not a physical completion claim.
@@ -52,22 +52,28 @@ On the test printer check:
 
 - All three fan switches and sliders against Creality Print and touchscreen.
 - External spool and CFS slot IDs, colors, materials, humidity, and empty slots.
-- Slot selection followed by Feed/Retract while idle; native heating/movement.
+- The external holder stays visible. Each unit shows A through D on one row.
+- Changing units or replacing a spool clears the selection. Details is read-only.
+- Selecting a slot sends no command. Load and Unload use feed and retract.
+- Front opens by default. All and individual camera selections work until reload.
+- The stock global Z-offset macro is hidden when Cartographer is configured.
 - Print/pause guards, native-service disconnect/reconnect and firmware restart.
 - Bed Assist and every installed offset dialog: open, adjust, save and cancel.
 - Creality camera playback, existing layout persistence and mobile layout.
 - Reinstall/update behavior and restoration of the saved previous UI.
 
-Use the K2-improvements installer menus to update the pinned test ZIP. After
-the installerâ€™s test-updater isolation migration is applied, the stable Fluidd
-web updater is absent from the software-update list during testing. The first version shows
-auto-refill state but does not edit filament profiles, reread RFID, or change
-auto-refill. The slot highlight is the user's selection, not a claim about the
-currently loaded filament.
+Keep a backup of the current UI before installing a local archive. A manual
+archive on the ordinary installer branch leaves the stable web updater configured.
+Avoid Update All during testing. Installer branches with a matching test-release
+manifest manage their pinned build separately and disable the web updater.
+
+The highlight indicates the user's selection. The bridge reports auto-refill,
+material, name, color, remaining percentage and unit humidity. Profile editing,
+RFID refresh and changes to auto-refill are unavailable through this bridge.
 
 ## Promote
 
-RC1 hardware checks completed with one CFS unit:
+Earlier v1.37.x hardware checks with one CFS unit (repeat for new builds):
 
 - All three fan controls and idle CFS Feed/Retract passed owner testing.
 - Feed/Retract remained disabled during a print and while paused.

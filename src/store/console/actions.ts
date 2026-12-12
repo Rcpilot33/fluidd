@@ -3,9 +3,22 @@ import { Globals } from '@/globals'
 import type { ConsoleEntry, ConsoleFilter, ConsoleState, GlobalTouchOffsetModel, M191Setting, MaterialZOffset, PromptDialogButton, PromptDialogItemButton, PromptDialogItemText } from './types'
 import type { RootState } from '../types'
 import { SocketActions } from '@/api/socketActions'
-import DOMPurify from 'dompurify'
 import { parsePrTouchGlobalAction } from '@/util/prtouch-global-offsets'
 import { takeRightWhile } from 'lodash-es'
+import { TinyColor } from '@ctrl/tinycolor'
+
+// Any color TinyColor can parse is used as such, anything else is kept as a theme color name
+const parsePromptButtonColor = (color?: string) => {
+  if (!color) {
+    return undefined
+  }
+
+  const tinyColor = new TinyColor(color)
+
+  return tinyColor.isValid
+    ? tinyColor.toHexString()
+    : color
+}
 
 export const actions = {
   /**
@@ -44,13 +57,14 @@ export const actions = {
    * Add a console entry
    */
   async onAddConsoleEntry ({ commit, dispatch }, payload: Omit<ConsoleEntry, 'id'>) {
-    payload.message = DOMPurify.sanitize(payload.message).replace(/\r\n|\r|\n/g, '<br />')
     if (!payload.time || payload.time <= 0) {
       payload.time = Date.now() / 1000 | 0
     }
+
     if (!payload.type) {
       payload.type = 'response'
     }
+
     if (payload.type === 'response' && payload.message.startsWith('// action:')) {
       payload.type = 'action'
     }
@@ -71,9 +85,7 @@ export const actions = {
     if (payload && payload.gcode_store) {
       const entries = payload.gcode_store
         .map((entry, index): ConsoleEntry => {
-          const rawMessage = Globals.CONSOLE_RECEIVE_PREFIX + entry.message
-          const message = DOMPurify.sanitize(rawMessage)
-            .replace(/\r\n|\r|\n/g, '<br />')
+          const message = Globals.CONSOLE_RECEIVE_PREFIX + entry.message
 
           const type = (
             entry.type === 'response' &&
@@ -114,6 +126,7 @@ export const actions = {
 
     if (parsedMessage) {
       const [, type, param] = parsedMessage
+      const { id } = payload
 
       switch (type) {
         case 'begin':
@@ -123,6 +136,7 @@ export const actions = {
         case 'text': {
           const item: PromptDialogItemText = {
             type: 'text',
+            id,
             text: param
           }
 
@@ -130,14 +144,23 @@ export const actions = {
           break
         }
 
+        case 'button_group_start':
+          commit('setPromptDialogButtonGroupStart')
+          break
+
+        case 'button_group_end':
+          commit('setPromptDialogButtonGroupEnd', id)
+          break
+
         case 'button': {
           const [text, command, color] = param.split('|')
 
           const item: PromptDialogItemButton = {
             type: 'button',
+            id,
             text,
             command,
-            color
+            color: parsePromptButtonColor(color)
           }
 
           commit('setPromptDialogItem', item)
@@ -148,9 +171,10 @@ export const actions = {
           const [text, command, color] = param.split('|')
 
           const item: PromptDialogButton = {
+            id,
             text,
             command,
-            color
+            color: parsePromptButtonColor(color)
           }
 
           commit('setPromptDialogFooterButton', item)

@@ -1,10 +1,10 @@
 import type { MutationTree } from 'vuex'
 import type { JobQueueState } from './types'
-import { defaultState } from './state'
+import { createState } from './state'
 
 export const mutations = {
   setReset (state) {
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
   },
 
   setQueueState (state, payload: Moonraker.JobQueue.QueueState) {
@@ -12,6 +12,6 @@ export const mutations = {
   },
 
   setQueuedJobs (state, payload: Moonraker.JobQueue.QueuedJob[]) {
-    state.queuedJobs = payload || []
+    state.queuedJobs = Object.freeze(payload || [])
   }
 } satisfies MutationTree<JobQueueState>

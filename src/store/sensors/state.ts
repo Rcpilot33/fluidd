@@ -1,9 +1,8 @@
 import type { MoonrakerSensorsState } from './types'
 
-export const defaultState = (): MoonrakerSensorsState => {
+export const createState = (): MoonrakerSensorsState => {
   return {
-    sensors: {}
+    sensors: {},
+    expanded: []
   }
 }
-
-export const state = defaultState()

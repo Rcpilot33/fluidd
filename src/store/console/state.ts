@@ -1,6 +1,6 @@
 import type { ConsoleState } from './types'
 
-export const defaultState = (): ConsoleState => {
+export const createState = (): ConsoleState => {
   return {
     consoleCommand: '',
     consoleSearch: '',
@@ -13,6 +13,7 @@ export const defaultState = (): ConsoleState => {
     promptDialog: {
       open: false,
       items: [],
+      pendingItems: null,
       footerButtons: []
     },
     globalTouchOffsetsDialog: {
@@ -39,5 +40,3 @@ export const defaultState = (): ConsoleState => {
     consoleFiltersRegexp: []
   }
 }
-
-export const state = defaultState()

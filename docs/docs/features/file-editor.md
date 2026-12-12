@@ -1,5 +1,6 @@
 ---
 title: File Editor
+icon: lucide/file-text
 ---
 
 # File Editor
@@ -12,7 +13,7 @@ directly from your browser.
     The editor handles most config files without issue. For very large G-code
     files (over ~5 MB), the editor may be slow to load and syntax highlighting
     may be limited. For large G-code files, the
-    [File Manager](/features/file-manager) and G-code preview are better tools
+    [File Manager](file-manager.md) and G-code preview are better tools
     than the editor.
 
 ## Syntax highlighting
@@ -21,9 +22,9 @@ Syntax highlighting is provided for the following file types:
 
 | File Type                                                 | Highlighted Elements                                                                                                                     |
 |-----------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| **Klipper config** (`.cfg`)                               | Section headers, key names, values, comments, and SAVE_CONFIG block markers                                                              |
+| **Klipper config** (`.cfg`)                               | Section headers, key names, values, comments, SAVE_CONFIG block markers, and embedded G-code templates                                   |
 | **Moonraker config** (`.conf`)                            | Section headers, key names, values, and comments                                                                                         |
-| **G-code** (`.gcode`, `.g`, `.gc`, `.gco`, `.ufp`, `.nc`) | G/M/T/N command codes, checksum tags, M117/M118 messages, macro names and parameters, parameter letters (X, Y, Z, E, F, S), and comments  |
+| **G-code** (`.gcode`, `.g`, `.gc`, `.gco`, `.ufp`, `.nc`) | G/M/T/N command codes, checksum tags, M117/M118 messages, macro names and parameters, parameter letters (X, Y, Z, E, F, S), and comments |
 | **Log files** (`.log`)                                    | Log-level colorization (debug, info, warning, error, critical), timestamps, URLs, UUIDs, git SHAs, exception names, and stack traces     |
 | **JSON**                                                  | Full validation and IntelliSense via a dedicated language worker                                                                         |
 | **CSS, SCSS, Less**                                       | Property completion, hover, and validation via a dedicated language worker                                                               |
@@ -92,7 +93,7 @@ G-code files.
 
 All actions are also accessible from the Command Palette. For application-wide
 shortcuts and navigation hotkeys, see
-[Keyboard Shortcuts](/features/keyboard-shortcuts).
+[Keyboard Shortcuts](keyboard-shortcuts.md).
 
 ## View state persistence
 

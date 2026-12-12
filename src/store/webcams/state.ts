@@ -1,10 +1,9 @@
 import type { WebcamsState } from './types'
 
-export const defaultState = (): WebcamsState => {
+export const createState = (): WebcamsState => {
   return {
     webcams: [],
-    activeWebcam: 'all'
+    activeWebcam: 'all',
+    sessionWebcam: null
   }
 }
-
-export const state = defaultState()

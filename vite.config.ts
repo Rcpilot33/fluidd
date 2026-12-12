@@ -6,7 +6,7 @@ import { VuetifyResolver } from 'unplugin-vue-components/resolvers'
 import path from 'path'
 import content from '@originjs/vite-plugin-content'
 import checker from 'vite-plugin-checker'
-import version from './vite.config.inject-version'
+import version from './vite.config.inject-version.ts'
 
 export default defineConfig({
   plugins: [
@@ -92,7 +92,7 @@ export default defineConfig({
     checker({
       enableBuild: false,
       vueTsc: {
-        tsconfigPath: path.resolve(__dirname, './tsconfig.app.json')
+        tsconfigPath: path.resolve(import.meta.dirname, './tsconfig.app.json')
       },
       eslint: {
         lintCommand: 'eslint .',
@@ -131,12 +131,36 @@ export default defineConfig({
 
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      path: 'path-browserify'
+      '@': path.resolve(import.meta.dirname, './src')
     }
   },
 
   base: './',
+
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // everything else (monaco, echarts, hls, iro, qr-scanner, …) stays
+          // on rolldown's default lazy chunking — do NOT sweep into one chunk
+          groups: [
+            {
+              name: 'lodash',
+              test: /[\\/]node_modules[\\/]lodash-es[\\/]/
+            },
+            {
+              name: 'vue-vendor',
+              test: /[\\/]node_modules[\\/](?:vue|vue-router|vuex|vue-i18n)[\\/]/
+            },
+            {
+              name: 'vuetify',
+              test: /[\\/]node_modules[\\/]vuetify[\\/]/
+            }
+          ]
+        }
+      }
+    }
+  },
 
   server: {
     host: '0.0.0.0',

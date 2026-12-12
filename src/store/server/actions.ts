@@ -41,7 +41,6 @@ export const actions = {
             ? dispatch(component.dispatch, undefined, { root: true })
             : null
         ))
-        .filter(promise => promise)
 
       await Promise.all(promises)
     }
@@ -60,7 +59,7 @@ export const actions = {
   },
 
   async checkMoonrakerMinVersion ({ state, dispatch }) {
-    const moonrakerVersion = state.info.moonraker_version ?? '?'
+    const moonrakerVersion = state.info.moonraker_version || '?'
 
     const fullMoonrakerVersion = moonrakerVersion.includes('-')
       ? moonrakerVersion
@@ -79,6 +78,8 @@ export const actions = {
    * On server info
    */
   async onServerInfo ({ commit, dispatch, state }, payload: Moonraker.Server.InfoResponse) {
+    const klippyStateChanged = payload.klippy_state !== state.info.klippy_state
+
     clearTimeout(retryTimeout)
 
     if (payload.klippy_connected) {
@@ -94,6 +95,10 @@ export const actions = {
     }
 
     commit('setServerInfo', payload)
+
+    if (klippyStateChanged) {
+      dispatch('extensions/onKlippyStateChanged', undefined, { root: true })
+    }
 
     dispatch('checkMoonrakerMinVersion')
 
@@ -129,31 +134,14 @@ export const actions = {
     }
   },
 
-  async onMachineProcStats ({ commit, dispatch }, payload: Moonraker.ProcStats.Response) {
-    if (payload.throttled_state) {
+  async onMachineProcStats ({ commit, dispatch }, payload: Moonraker.ProcStats.Response | Moonraker.ProcStats.UpdateEvent) {
+    if ('throttled_state' in payload && payload.throttled_state) {
       await dispatch('onMachineThrottledState', payload.throttled_state)
     }
     commit('setMoonrakerStats', payload)
 
     // Add a chart entry
-    if (payload.moonraker_stats) {
-      const stats = Array.isArray(payload.moonraker_stats)
-        ? payload.moonraker_stats
-        : [payload.moonraker_stats]
-
-      for (const d of stats) {
-        if (d.cpu_usage <= 100) {
-          commit('charts/setChartEntry', {
-            type: 'moonraker',
-            retention: 600,
-            data: {
-              date: new Date(d.time * 1000),
-              load: d.cpu_usage.toFixed(2)
-            }
-          }, { root: true })
-        }
-      }
-    }
+    await dispatch('charts/onMoonrakerStats', payload.moonraker_stats, { root: true })
   },
 
   async onMachineSystemInfo ({ commit }, payload: Moonraker.Machine.SystemInfoResponse) {
@@ -164,8 +152,8 @@ export const actions = {
     commit('setMachinePeripherals', payload)
   },
 
-  async onMachinePeripheralsCanbus ({ commit }, payload: ObjectWithRequest<Moonraker.Peripherals.CanbusResponse>) {
-    const { interface: canbusInterface } = payload.__request__.params ?? {}
+  async onMachinePeripheralsCanbus ({ commit }, payload: ObjectWithRequest<'machine.peripherals.canbus'>) {
+    const canbusInterface = payload.__request__.params?.interface ?? 'can0'
 
     commit('setMachinePeripheralsCanbus', { canbusInterface, can_uuids: payload.can_uuids })
   },
@@ -186,7 +174,7 @@ export const actions = {
             let n: AppPushNotification = {
               id: flag,
               title: flag,
-              description: 'This may lead to a throttle condition and result in a failed print',
+              description: i18n.t('app.general.msg.throttled_warning').toString(),
               to: 'https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#frequency-management-and-thermal-control',
               type: (previousEvent) ? 'info' : 'error',
               snackbar: !previousEvent, // Snackbar only if not a previously encountered event.
@@ -211,7 +199,7 @@ export const actions = {
             if (!previousEvent) {
               n = {
                 ...n,
-                description: 'This may lead to a failed print'
+                description: i18n.t('app.printer.msg.possible_print_failure').toString()
               }
             }
 

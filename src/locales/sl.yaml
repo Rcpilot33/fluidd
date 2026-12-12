@@ -55,8 +55,16 @@ app:
         da je to pravi naslov?
       cors_error: blokirano zaradi CORS politike
       cors_note: >-
-        To pomeni, da je potrebno spremeniti moonraker konfiguracijo. Prosimo, preberite
+        To pomeni, da je potrebno spremeniti Moonraker konfiguracijo. Prosimo, preberite
         dokumentacijo o <a href="%{url}" target="_blank">nastavitvi</a> več tiskalnikov
+      mixed_content: Fluidd deluje prek protokola HTTPS, ta naslov pa uporablja 
+        protokol HTTP. Brskalniki blokirajo mešane (nezavarovane) povezave. 
+        Uporabite naslov HTTPS (zavarovan) ali pa Fluidd odprite prek protokola 
+        HTTP.
+      websocket_failed: Strežnik je odgovoril prek protokola HTTP, vendar je 
+        povezava WebSocket spodletela. Če uporabljate reverzni proxy, se 
+        prepričajte, da je nastavljen tako, da nadgrajuje in posreduje povezave 
+        WebSocket.
     hint:
       add_printer: Npr., http://fluidd.local
     msg:
@@ -147,6 +155,10 @@ app:
       show_previous_layer: Prikaži prejšnjo plast
       show_retractions: Prikaži umike
       parsing_file: Razčlenjujem datoteko
+      color_by_fan: Hitrost ventilatorja (%)
+      color_by_feature: Vrsta vsebine
+      color_by_speed: Hitrost (mm/s)
+      color_by_tool: Orodje
     msg:
       confirm: >-
         Datoteka "%{filename}" je velika %{size}. To lahko povzroči dodatno obremenitev
@@ -154,6 +166,22 @@ app:
     overlay:
       drag_file_load: <strong>Povlecite</strong> datoteko g-kode sem, da jo 
         naložite
+    role:
+      bridge_infill: Polnilo mostov
+      custom: Po meri
+      external_perimeter: Zunanji obod
+      gap_fill: Zapolni špranjo
+      internal_infill: Notranje polnilo
+      ironing: Likanje
+      none: Neznano
+      overhang_perimeter: Obod previsa
+      perimeter: Obod
+      skirt: Oris/obroba
+      solid_infill: Polno polnilo
+      support_material: Podporni material
+      support_material_interface: Vmesnik podpornega materiala
+      top_solid_infill: Zgornje polno polnilo
+      wipe_tower: Stolp za brisanje
   general:
     btn:
       abort: Prekini
@@ -241,10 +269,12 @@ app:
       reset_stats: Ponastavi statistiko
       clear: Počisti
       scroll_to_latest: Pomakni se na najnovejše
+      reset_to_default: Ponastavi na privzete nastavitve
+      export_csv: Izvozi CSV
+      socket_retry_now: Poskusite znova
     error:
       app_setup_link: >-
-        Zahteve za namestitve Fluidda lahko najdete <a target="_blank"
-        href="%{url}">tukaj.</a>
+        Zahteve za namestitve Fluidda lahko najdete <a target="_blank" href="%{url}">tukaj</a>.
       app_warnings_found: 'Aplikacija %{appName} je zaznala opozorila.'
       components_config: >-
         Konfiguracijo za vtičnik Moonraker lahko najdete <a target="_blank"
@@ -252,8 +282,9 @@ app:
       failed_components: >-
         Vtičniki za Moonraker so spodleteli. Prosimo, preverite dnevnike,
         posodobite konfiguracijo in ponovno zaženite Moonraker.
-      printer_powered_off: >-
-        Tiskalnik je trenutno izklopljen.<br/><br/>
+      printer_powered_off: |-
+        Tiskalnik je trenutno izklopljen.
+
         Za vklop tiskalnika, pritisnite gumb na levi.
     label:
       accel_to_decel: Pojemek
@@ -381,14 +412,15 @@ app:
       stepper_driver: >-
         %{name} Gonilnik
       toolchange: Menjava orodja
+      no_data: Ni podatkov
     msg:
       password_changed: Geslo spremenjeno
-      wrong_password: Ups, nekaj se je zalomilo. Ali ste vnesi pravilno geslo?
       bed_screws_adjust: >-
         Pritisnite <b>Prilagojeno</b>, če je potrebna velika prilagoditev na trenutnem
         vijaku. V nasprotnem primeru pritisnite <b>Sprejmi</b> za nadaljevanje.
-      welcome_back: >-
-        Dobrodošli nazaj.<br>Vpišite se spodaj, da ostane v stiku s svojim tiskalnikom.
+      welcome_back: |-
+        Dobrodošli nazaj.
+        Vpišite se spodaj, da ostane v stiku s svojim tiskalnikom.
       offline_ready: Fluidd je pripravljen za delo brez povezave.
       needs_refresh: Nova vsebina je na voljo. Prosimo, pritisnite na gumb 
         <b>Ponovno naloži</b>, da ponovno naložite stran.
@@ -401,6 +433,10 @@ app:
         uspelo!
       fluidd_settings_restore_failed: Obnovitev nastavitev Fluidd ni uspela!
       gcode_preview_failed: Predogled g-kode ni uspel!
+      throttled_warning: To lahko povzroči omejevanje zmogljivosti in neuspešen 
+        tisk
+      gcode_preview_truncated: Datoteka G-kode je prevelika, prikazan je le del 
+        predogleda
     simple_form:
       error:
         arrayofnums: Samo številke
@@ -505,6 +541,9 @@ app:
         printer_variant: Različica tiskalnika
         printer_vendor: Proizvajalec tiskalnika
         profile_version: Verzija profila
+      footer:
+        item_range: '%{pageStart}–%{pageStop} od %{itemsLength}'
+        item_range_loaded: 'Naloženo: %{pageStart}–%{pageStop} od %{itemsLength}'
     title:
       add_chart: Dodaj graf
       add_printer: Dodaj tiskalnik
@@ -547,17 +586,17 @@ app:
       browse_metrics: Brskaj meritve, ki so na voljo
       estop: Zasilna ustavitev
       exit_layout: Izhod iz načina postavitve
-      managed_by_moonraker: Upravlja konfiguracija moonrakerja
+      managed_by_moonraker: Upravlja konfiguracija Moonrakerja
       notifications: Obvestila
       power_on_printer: Vklopi napajanje tiskalnika
-      reload_klipper: Ponovno naloži klipperjeve konfiguracije
-      reload_restart_klipper: Ponovno naloži klipperjeve konfiguracije in 
+      reload_klipper: Ponovno naloži Klipperjeve konfiguracije
+      reload_restart_klipper: Ponovno naloži Klipperjeve konfiguracije in 
         ponovno zažene MKE
       reset_layout: Ponastavi trenutno postavitev kot privzeto postavitev 
         celotnega strežnika
       reset_default_layout: Ponastavi privzeto postavitev celotnega strežnika na
         tovarniške nastavitve
-      restart_klipper: Ponovno zažene sistemsko storitev klipper.
+      restart_klipper: Ponovno zažene sistemsko storitev Klipper
       run_collector: Zaženi zbiralnik
       rollover_logs: Zaviti dnevniki
       set_default_layout: Nastavi trenutno postavitev kot privzeto postavitev 
@@ -574,6 +613,10 @@ app:
         statistiko
       confirm_jobs: Ste prepričani? To dejanje bo počistilo vsa opravila.
       confirm_stats: Ste prepričani? To dejanje bo počistilo vso statistiko.
+      export_failed: Izvoz zgodovine tiskanja ni uspel
+    tooltip:
+      help: Ob povezavi se naložijo le najnovejša opravila. Uporabite 'Naloži 
+        vse' za prenos celotne zgodovine.
   job_queue:
     msg:
       confirm: Ste prepričani? To dejanje bo počistilo vrsto za tiskanje
@@ -777,6 +820,8 @@ app:
         nastavitev posteljnih vijakov
       show_screws_tilt_adjust_dialog_automatically: Samodejno prikaži dialog za 
         nastavitev naklona vijakov
+      sensor_color: Barva senzorja
+      thermal_chart_smoothing: Glajenje toplotnega grafa
     timer_options:
       absolute_file_position: Absoluten položaj datoteke
       duration: Samo trajanje
@@ -803,7 +848,7 @@ app:
         povprečje
       diagnostics_performance: '[BETA] Beleženje diagnostičnih podatkov lahko vpliva
         na zmogljivost'
-      gcode_coords: Uporabi položaj g-kode, namesto orodja v armaturi
+      gcode_coords: Uporabi položaj g-kode, namesto orodne glave v armaturi
       keyboard_shortcuts: >-
         [BETA] Omogoči in pritisni '?' za prikaz vseh bližnjic, ki so na voljo
       show_manual_probe_dialog_automatically: Samodejno prikaže dialog za pomoč 
@@ -825,9 +870,13 @@ app:
       warn_on_stepper_driver_overheating: Samo za gonilnike Trinamic
   socket:
     msg:
-      connecting: Povezujem se na moonraker...
-      no_connection: Ni povezave z moonrakerjem. Prosimo, preverite status 
-        moonrakerja ali osvežite stran.
+      connecting: Povezujem se na Moonraker...
+      no_connection: Ni povezave z Moonrakerjem. Prosimo, preverite status 
+        Moonrakerja ali osvežite stran.
+      retrying_in: Povezave z Moonrakerjem ni bilo mogoče vzpostaviti. Ponoven 
+        poskus čez {seconds} sekund ...
+      stalled: Čakanje na odziv Moonrakerja ...
+      unable_to_connect: Povezave z Moonrakerjem ni bilo mogoče vzpostaviti.
   system_info:
     label:
       application: Aplikacija
@@ -867,6 +916,7 @@ app:
       operating_system: Operacijski sistem
       version: Verzija
       virtualization: Virtualizacija
+      build_configuration: Konfiguracija gradnje
     msg:
       canbus_warning: >-
         Samo nedodeljena vozlišča CAN vodila so lahko odkrita.<br>
@@ -895,6 +945,8 @@ app:
       relative_positioning: Relativna pozicija
       select_tool: Izberi orodje %{tool}
       tools: Orodja
+      extruding: Ekstrudiranje
+      retracting: Umikanje
     label:
       stats_active_extruder: >-
         <span class="secondary--text">Aktivna konfiguracija ekstruderja je nastavljena
@@ -931,9 +983,9 @@ app:
         {count} paket | {count} paketov
       up_to_date: POSODOBLJENO
       updates_available: Posodobitve so na voljo
-      old_component_version: >-
-        Uporabljate staro različico %{name}, ki ne podpira vseh funkcij programa Fluidd.<br>Posodobite
-        %{name} na vsaj %{version}.
+      old_component_version: |-
+        Uporabljate staro različico %{name}, ki ne podpira vseh funkcij programa Fluidd.
+        Posodobite %{name} na vsaj %{version}.
     status:
       finished: Posodobitve končane
       updating: Posodabljam...
@@ -1068,6 +1120,16 @@ app:
         no_image_data: >-
           Ne morem dostopati do kamere.
           Preglejte nastavitve kamere ali izberite drug vir kamere.
+      live_updates:
+        cors: Posodobitve v živo iz Kolutarja ne delujejo. Kolutar blokira izvor
+          brskalnika Fluidd – preverite konfiguracijo Kolutarja, da ga dovolite.
+        mixed_content: Posodobitve v živo iz Kolutarja ne delujejo. Fluidd 
+          uporablja HTTPS, naslov Kolutarja pa HTTP, zato brskalnik blokira 
+          neposredno povezavo.
+        unreachable: Posodobitve v živo iz Kolutarja ne delujejo. Brskalnik 
+          Fluidd ne more neposredno doseči Kolutarjevega strežnika.
+        failed: Posodobitve v živo iz Kolutarja ne delujejo. Neposredna povezava
+          s Kolutarjem je spodletela iz neznanega razloga.
     setting:
       auto_open_qr_camera: Samodejno odpri kamero za zajem QR kode
       auto_select_spool_on_match: Samodejno potrdi izbiro koluta, če se QR koda 
@@ -1162,6 +1224,27 @@ app:
       drying_queued: Sušenje v vrsti
       drying_complete: Sušenje končano
       drying_cancelled: Sušenje preklicano
+      active: AKTIVNO
+      auto: Samodejno
+      bypass: OBVOD
+      clog: ZAMAŠITEV
+      compression: Stiskanje
+      encoder: Kodirnik
+      entry: Vhod
+      exit: Izhod
+      extruder: Ekstruder
+      filament_position: Položaj filamenta
+      flow: PRETOK
+      gear: Zobnik
+      last_error: Zadnja napaka
+      neutral: Nevtralno
+      pre_gate: Pred-vrata
+      status: Stanje
+      tangle: ZAPLET
+      tension: Napetost
+      tool: Orodje
+      toolhead: Orodna glava
+      tools: Orodja
     tooltip:
       empty: Prazno
       color: Barva
@@ -1369,3 +1452,33 @@ app:
       onemogočeni!
     DebugJson: Odpravljanje JSON napak
     RammingSensor: Senzor trka
+    WeightRemaining: preostalo še {weight} g
+    WeightUsed: porabljeno {weight} g
+    PrintStartDialog:
+      StartJob: Začni opravilo
+      Title: Dodelitev prog AFC
+      NoLane: Ni proge
+      NoLaneMapped: Orodju {tool} ni dodeljena nobena proga
+      NoFilamentLoaded: V progo {lane} ni naložen filament
+      FilamentTypeMismatch: 'Neujemanje vrste materiala filamenta: datoteka zahteva
+        {file}, proga ima {lane}'
+      FilamentWeightNotEnough: 'V progi {lane} ni dovolj filamenta: zahtevano {required},
+        na voljo {available}'
+      Question: Želite začeti tiskanje datoteke {filename}?
+      QuestionWithSpool: Želite začeti tiskanje datoteke {filename} z aktivnim 
+        kolutom?
+      SpoolId: ID št. {id}
+      SpoolWeightRemaining: 'Preostalo: {remaining} g (porabljeno: {used} g)'
+      LaneWeightRemaining: Preostala masa {weight} g
+    Initialized: Inicializirano
+    SelectTool: Izberi orodje
+    ToolSwap: Menjava orodne glave
+    ToolPickup: Pobiranje orodne glave
+    ToolDock: Odlaganje orodne glave
+    UnselectTool: Prekliči izbiro orodja
+    BedTemp: Temp. mize
+    BedTempSubtitle: Temperatura delovne mize za ta filament v °C.
+    ClearSpoolId: Počisti dodeljen ID koluta
+    ExtruderTemp: Temp. ekstruderja
+    ExtruderTempSubtitle: Temperatura ekstruderja za ta filament v °C.
+    ManualEntry: Ročni vnos

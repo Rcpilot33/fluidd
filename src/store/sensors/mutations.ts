@@ -1,13 +1,23 @@
 import type { MutationTree } from 'vuex'
 import type { MoonrakerSensorsState } from './types'
-import { defaultState } from './state'
+import { createState } from './state'
 
 export const mutations = {
   /**
    * Reset state
    */
   setReset (state) {
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
+  },
+
+  setInitSensors (state, payload: Partial<MoonrakerSensorsState>) {
+    if (payload) {
+      Object.assign(state, payload)
+    }
+  },
+
+  setExpanded (state, expanded: string[]) {
+    state.expanded = expanded
   },
 
   setSensorsList (state, payload: Moonraker.Sensor.ListResponse) {

@@ -1,9 +1,9 @@
 import Vue from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import type { MutationTree } from 'vuex'
-import { defaultState } from './state'
+import { createState } from './state'
 import { Globals } from '@/globals'
-import type { ConsoleEntry, ConsoleFilter, ConsoleState, GlobalTouchOffsetModel, M191Setting, MaterialZOffset, PromptDialogItemButton, PromptDialogItem } from './types'
+import type { ConsoleEntry, ConsoleFilter, ConsoleState, GlobalTouchOffsetModel, M191Setting, MaterialZOffset, PromptDialogItemButton, PromptDialogItem, PromptDialogItemButtonGroup } from './types'
 import { escapeRegExp } from 'lodash-es'
 import type { GlobalPrTouchSurface } from './types'
 
@@ -23,7 +23,7 @@ export const mutations = {
    * Reset state
    */
   setReset (state) {
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
   },
 
   /**
@@ -50,7 +50,7 @@ export const mutations = {
   },
 
   setResetPromptDialog (state, payload: string) {
-    const { promptDialog } = defaultState()
+    const { promptDialog } = createState()
 
     Object.assign(state, {
       promptDialog: {
@@ -61,7 +61,37 @@ export const mutations = {
   },
 
   setPromptDialogItem (state, payload: PromptDialogItem) {
-    state.promptDialog.items.push(payload)
+    const { items, pendingItems } = state.promptDialog
+    const target = pendingItems ?? items
+
+    target.push(payload)
+  },
+
+  setPromptDialogButtonGroupStart (state) {
+    if (state.promptDialog.pendingItems === null) {
+      state.promptDialog.pendingItems = []
+    }
+  },
+
+  setPromptDialogButtonGroupEnd (state, payload: number) {
+    const { items, pendingItems } = state.promptDialog
+
+    if (pendingItems !== null) {
+      const buttons = pendingItems
+        .filter(item => item.type === 'button')
+
+      if (buttons.length > 0) {
+        const item: PromptDialogItemButtonGroup = {
+          type: 'button_group',
+          id: payload,
+          buttons
+        }
+
+        items.push(item)
+      }
+
+      state.promptDialog.pendingItems = null
+    }
   },
 
   setPromptDialogFooterButton (state, payload: PromptDialogItemButton) {
@@ -69,6 +99,16 @@ export const mutations = {
   },
 
   setPromptDialogOpen (state, payload: boolean) {
+    if (payload) {
+      const { items, pendingItems } = state.promptDialog
+
+      if (pendingItems !== null) {
+        items.push(...pendingItems)
+
+        state.promptDialog.pendingItems = null
+      }
+    }
+
     state.promptDialog.open = payload
   },
 
@@ -148,7 +188,7 @@ export const mutations = {
    * Defines the list of available commands
    */
   setGcodeHelp (state, payload: Moonraker.KlippyApis.GcodeHelpResponse) {
-    state.gcodeHelp = payload
+    state.gcodeHelp = Object.freeze(payload)
   },
 
   /**

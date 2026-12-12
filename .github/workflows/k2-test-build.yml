@@ -3,7 +3,7 @@ name: K2 test build
 on:
   workflow_dispatch:
   push:
-    branches: [k2-dashboard-cards]
+    branches: [k2-dashboard-cards, k2-integration-testing]
   pull_request:
     branches: [k2]
 
@@ -15,13 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-pnpm-node
       - run: pnpm i --frozen-lockfile
       - run: pnpm run lint --no-fix
       - run: pnpm run type-check

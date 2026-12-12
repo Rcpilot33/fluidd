@@ -57,7 +57,7 @@ import StateMixin from '@/mixins/state'
 @Component({})
 export default class CamerasMenu extends Mixins(StateMixin) {
   get activeCamera () {
-    const activeWebcam: string = this.$typedState.webcams.activeWebcam
+    const activeWebcam = this.$typedGetters['webcams/getSelectedWebcamId']
     const camera: Moonraker.Webcam.Entry | undefined = this.$typedGetters['webcams/getWebcamById'](activeWebcam)
 
     return !camera

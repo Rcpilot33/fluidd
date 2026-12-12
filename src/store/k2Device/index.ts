@@ -3,7 +3,7 @@ import type { RootState } from '../types'
 import type { K2DeviceState, K2DeviceStatus } from './types'
 import { SocketActions } from '@/api/socketActions'
 
-export const defaultState = (): K2DeviceState => ({
+export const createState = (): K2DeviceState => ({
   status: {
     connected: false,
     fans: { model: null, case: null, side: null },
@@ -18,10 +18,10 @@ export const defaultState = (): K2DeviceState => ({
 
 export const k2Device = {
   namespaced: true,
-  state: defaultState(),
+  state: createState,
   mutations: {
     setReset (state) {
-      Object.assign(state, defaultState())
+      Object.assign(state, createState())
     },
     setStatus (state, status: K2DeviceStatus) {
       state.status = status

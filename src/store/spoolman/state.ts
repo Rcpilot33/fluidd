@@ -1,6 +1,6 @@
 import type { SpoolmanState } from './types'
 
-export const defaultState = (): SpoolmanState => {
+export const createState = (): SpoolmanState => {
   return {
     info: null,
     spools: [],
@@ -10,8 +10,7 @@ export const defaultState = (): SpoolmanState => {
     dialog: {
       show: false
     },
-    socket: null
+    socket: null,
+    socketDiagnostic: null
   }
 }
-
-export const state = defaultState()

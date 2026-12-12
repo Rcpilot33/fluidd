@@ -1,5 +1,6 @@
 ---
 title: Third-Party Integrations
+icon: lucide/puzzle
 ---
 
 # Third-Party Integrations
@@ -41,8 +42,10 @@ Features include:
 
 - Hub and lane management
 - Buffer status monitoring
-- Extruder control
+- Extruder control, including toolchanger tool selection
 - LED state and stepper monitoring
+- Lane assignment dialog on print start
+- Manual filament and spool data entry, with Spoolman integration
 
 Requires AFC-Klipper-Add-On installed on your Klipper instance.
 
@@ -85,7 +88,7 @@ No extra Fluidd configuration is needed.
 
 Any sensor Klipper exposes is shown automatically. This includes AHT10/20/30,
 BME280, BMP180/388, SHT3X, HTU21D, LM75, PT100/PT1000, and more. See
-[Thermals](/features/thermals#sensors) for configuration examples.
+[Thermals](thermals.md#sensors) for configuration examples.
 
 ## Kalico Firmware
 
@@ -118,22 +121,37 @@ For the full feature reference, see the
 ### Spoolman
 
 Filament spool tracking with QR code scanning, toolchanger support, and
-print-start sanity checks. See [Spool Management](/features/multi-material#spool-management-spoolman)
+print-start sanity checks. See [Spool Management](multi-material.md#spool-management-spoolman)
 for details.
 
+!!! warning "Spoolman 0.26+ requires a CORS configuration change"
+    Fluidd connects to Spoolman directly from your browser for live spool
+    updates. Spoolman 0.26 and newer block that connection unless you add
+    Fluidd's address to `SPOOLMAN_CORS_ORIGIN`. See
+    [Live updates](multi-material.md#live-updates) for details.
+
 [Spoolman on GitHub](https://github.com/Donkie/Spoolman){.md-button}
+
+### aldis
+
+Update MCU firmware from Fluidd via the
+[aldis](https://github.com/mjonuschat/aldis) Moonraker agent. Once the agent is
+running, a **Firmware Updates** card appears in **Settings**, showing each
+MCU's firmware state and letting you update one or all of them.
+
+[aldis on GitHub](https://github.com/mjonuschat/aldis){.md-button}
 
 ### Timelapse
 
 Render and browse timelapse videos via Moonraker's timelapse component.
-See [Timelapse](/features/timelapse) for details.
+See [Timelapse](timelapse.md) for details.
 
 [moonraker-timelapse on GitHub](https://github.com/mainsail-crew/moonraker-timelapse){.md-button}
 
 ### Crowsnest
 
 Recommended camera manager for Klipper setups. Fluidd recognizes
-`crowsnest.conf` in the config file editor. See [Cameras](/features/cameras)
+`crowsnest.conf` in the config file editor. See [Cameras](cameras.md)
 for supported streaming types.
 
 [Crowsnest documentation](https://crowsnest.mainsail.xyz/){.md-button}

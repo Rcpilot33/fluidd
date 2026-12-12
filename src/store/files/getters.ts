@@ -38,24 +38,11 @@ export const getters = {
       const [root, ...restOfPath] = path.split('/')
       const pathFilename = restOfPath.join('/')
 
-      if (pathFilename !== '') {
-        const item: AppDirectory = {
-          type: 'directory',
-          name: '..',
-          dirname: '..',
-          modified: 0,
-          size: 0
-        }
-
-        items.push(item)
-      }
-
       for (const dir of pathContent.dirs) {
         const item: AppDirectory = {
           ...dir,
           type: 'directory',
-          name: dir.dirname,
-          modified: Vue.$filters.moonrakerDateAsUnixTime(dir.modified)
+          name: dir.dirname
         }
 
         items.push(item)
@@ -97,8 +84,7 @@ export const getters = {
           type: 'file',
           name: file.filename,
           extension,
-          path: pathFilename,
-          modified: Vue.$filters.moonrakerDateAsUnixTime(file.modified)
+          path: pathFilename
         }
 
         items.push(item)
@@ -212,8 +198,7 @@ export const getters = {
         type: 'file',
         name: file.filename,
         extension,
-        path: pathFilename,
-        modified: Vue.$filters.moonrakerDateAsUnixTime(file.modified)
+        path: pathFilename
       }
 
       return item

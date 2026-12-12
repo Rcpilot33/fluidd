@@ -1,10 +1,9 @@
 import type { ActionTree } from 'vuex'
-import type { KlippyApp, PrinterState, SocketNotifyPayload } from './types'
+import type { KlippyApp, PrinterState } from './types'
 import type { RootState } from '../types'
 import { handlePrintStateChange, handleCurrentFileChange, handleTrinamicDriversChange } from '../helpers'
-import { handleAddChartEntry, handleSystemStatsChange, handleMcuStatsChange } from '../chart_helpers'
+import { handleAddChartEntry, handleAddSensorChartEntry, handleSystemStatsChange, handleMcuStatsChange } from '../chart_helpers'
 import { SocketActions } from '@/api/socketActions'
-import { Globals } from '@/globals'
 import { consola } from 'consola'
 import type { DiagnosticsCardContainer } from '@/store/diagnostics/types'
 import sandboxedEval from '@/plugins/sandboxedEval'
@@ -118,7 +117,7 @@ export const actions = {
       queryEndstops.last_query[key] = +(payload[key] === 'TRIGGERED')
     }
 
-    commit('setSocketNotify', { key: 'query_endstops', payload: queryEndstops })
+    commit('setSocketNotify', { query_endstops: queryEndstops })
   },
 
   /**
@@ -232,7 +231,7 @@ export const actions = {
    */
 
   /** Automated notify events via socket */
-  async onNotifyStatusUpdate ({ rootState, commit, getters, dispatch }, payload: Partial<Klipper.PrinterState>) {
+  async onNotifyStatusUpdate ({ rootState, commit, getters, dispatch, rootGetters }, payload: Partial<Klipper.PrinterState>) {
     // TODO: We potentially get many updates here.
     // Consider caching the updates and sending them every <interval>.
     // We don't want to miss an update - but also don't need all of them
@@ -251,24 +250,18 @@ export const actions = {
       handleMcuStatsChange(payload, rootState, commit)
       handleTrinamicDriversChange(payload, rootState, dispatch, getters)
 
-      for (const key in payload) {
-        const val = payload[key]
-        // Commit the value.
-        commit('setSocketNotify', { key, payload: val })
-      }
+      // One commit for the whole flush
+      commit('setSocketNotify', payload)
 
       // Add a temp chart entry
-      const rootStateServerConfig = rootState.server.config
-      const retention =
-        rootStateServerConfig?.data_store?.temperature_store_size ??
-        rootStateServerConfig?.server?.temperature_store_size ??
-        Globals.CHART_HISTORY_RETENTION
+      const retention: number = rootGetters['charts/getChartRetention']
       handleAddChartEntry(retention, rootState, commit, getters)
+      handleAddSensorChartEntry(rootState, commit)
       dispatch('onDiagnosticsMetricsUpdate')
     }
   },
 
-  async onFastNotifyStatusUpdate ({ rootState, commit, dispatch }, payload: SocketNotifyPayload) {
+  async onFastNotifyStatusUpdate ({ rootState, commit, dispatch }, payload: Partial<Klipper.PrinterState>) {
     // Do NOT accept updates until our subscribe comes back.
     // This is because moonraker currently sends notification updates
     // prior to subscribing on browser refresh.
@@ -278,7 +271,7 @@ export const actions = {
     }
   },
 
-  async onDiagnosticsMetricsUpdate ({ state, rootState, commit, rootGetters }) {
+  async onDiagnosticsMetricsUpdate ({ state, rootState, commit }) {
     if (!rootState.config.uiSettings.general.enableDiagnostics) {
       return
     }
@@ -295,12 +288,17 @@ export const actions = {
 
     const data = await evalCollectors(state.printer, collectors)
 
-    data.date = new Date()
+    // Non-numeric collector results become a gap (NaN).
+    const values: Record<string, number> = {}
+    for (const collector of collectors) {
+      const value = data[collector]
+      values[collector] = typeof value === 'number' ? value : Number.NaN
+    }
 
     commit('charts/setChartEntry', {
-      type: 'diagnostics',
-      retention: rootGetters['charts/getChartRetention'],
-      data
+      bucket: 'diagnostics',
+      time: Date.now(),
+      values
     }, { root: true })
   }
 } satisfies ActionTree<PrinterState, RootState>

@@ -2,10 +2,32 @@
 
 Fluidd is a Vue 2.7 + TypeScript web interface for Klipper 3D printers that communicates with Moonraker via WebSocket.
 
+## Topic Guides
+
+Subsystem detail lives in `.agents/`. **Before working in an area below, read its guide** — the
+rules there are not repeated here.
+
+| Guide                                                    | Read before touching                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [`.agents/moonraker-api.md`](.agents/moonraker-api.md)   | Moonraker methods/notifications, `src/typings/moonraker.*`, `socketActions.ts`, `suppressError`, agents |
+| [`.agents/socket.md`](.agents/socket.md)                 | `socketClient.ts`, `src/store/socket/`, `src/store/auth/`, reconnect, login/auth flow                   |
+| [`.agents/charts.md`](.agents/charts.md)                 | `src/util/chart-*`, `src/store/charts/`, `ThermalChart`, `DiagnosticsCard`, ECharts datasets            |
+| [`.agents/gcode-preview.md`](.agents/gcode-preview.md)   | `parseGcode*`, `gcode-extrusion-roles.ts`, `src/store/gcodePreview/`, `util/gcode-preview.ts`           |
+| [`.agents/monaco.md`](.agents/monaco.md)                 | `src/monaco/`, `setupMonaco.ts`, Monaco workers                                                         |
+| [`.agents/html-rendering.md`](.agents/html-rendering.md) | `v-safe-html`, sanitizing, `html-helpers.ts`, `ConsoleItem`, `AppNamed*` controls                       |
+| [`.agents/sandboxed-eval.md`](.agents/sandboxed-eval.md) | `sandboxedEval`, diagnostics collectors, running user JavaScript                                        |
+| [`.agents/history.md`](.agents/history.md)               | `src/store/history/`, `JobHistory`, CSV export                                                          |
+| [`.agents/i18n.md`](.agents/i18n.md)                     | `src/plugins/i18n.ts`, Vuetify locales, `SupportedLocales`                                              |
+| [`.agents/testing.md`](.agents/testing.md)               | Specs needing jsdom, `location`, `fetch` stubs; `vitest.config.ts`, `tests/unit/setup.ts`               |
+| [`.agents/toolchain.md`](.agents/toolchain.md)           | `package.json`, `pnpm-workspace.yaml`, Vite/Vitest/TS/ESLint config, dependency versions                |
+| [`.agents/ci.md`](.agents/ci.md)                         | `.github/`, `tools/bundle-size.mjs`                                                                     |
+| [`.agents/containers.md`](.agents/containers.md)         | `.devcontainer/`, `Dockerfile`, `server/nginx/`                                                         |
+| [`.agents/docs-site.md`](.agents/docs-site.md)           | anything under `docs/`                                                                                  |
+
 ## Architecture Overview
 
 - **Vue 2.7 + Vuetify 2**: UI framework with Material Design components
-- **Vuex Store**: 28 namespaced modules mirroring Klipper/Moonraker domains (`printer/`, `files/`, `console/`, `macros/`, `webcams/`, `mmu/`, `spoolman/`, etc.)
+- **Vuex Store**: namespaced modules mirroring Klipper/Moonraker domains (`printer/`, `files/`, `console/`, `macros/`, `webcams/`, `mmu/`, `spoolman/`, etc.)
 - **WebSocket Communication**: Real-time JSON-RPC via custom `WebSocketClient` in `src/plugins/socketClient.ts`
 - **Component Structure**: Class-style components with `vue-property-decorator`; mixins-based architecture with `StateMixin` providing common printer state access
 
@@ -47,11 +69,11 @@ export default class PrinterWidget extends Mixins(StateMixin) {
 ### WebSocket Integration
 
 - All printer communication through `SocketActions` in `src/api/socketActions.ts` (not direct HTTP)
-- Pattern: `baseEmit<T>(method, { dispatch, wait, params })`
+- Pattern: `baseEmit(method, { dispatch, wait, params })` — `method` must be a key of `Moonraker.Methods`; `params` and the result type are inferred from it, never passed as a type argument
 - Use `wait` parameter for UI loading states: `wait: Waits.onPrintStart`
-- Wait constants defined in `src/globals.ts` (`Waits` object, ~90 operation types)
+- Wait constants defined in `src/globals.ts` (`Waits` object)
 - Real-time updates handled via store mutations from socket events
-- Auto-reconnect with configurable interval (`Globals.SOCKET_RETRY_DELAY`)
+- Method/notification typings, `suppressError`, agents: see `.agents/moonraker-api.md`. Reconnect, liveness, auth: see `.agents/socket.md`
 
 ### Component Registration
 
@@ -64,22 +86,15 @@ export default class PrinterWidget extends Mixins(StateMixin) {
 
 ### Build Toolchain
 
-- **Node.js 24** — pinned in `.node-version` (engines: `^22.12.0 || ^24`)
-- **Vite 8** — build tool and dev server
-- **`@pedrolamas/plugin-vue2`** — Vue 2 SFC support for Vite
-- **`unplugin-vue-components/rolldown`** — auto-imports components from `src/components/common|layout|ui`
-- **`sass-embedded`** — SCSS preprocessor (variables auto-injected via `@/scss/variables`)
-- **vitest v4** — unit test runner (jsdom environment)
-- **`commit-and-tag-version`** — release versioning (`pnpm run release`)
-- **ESLint flat config** (`eslint.config.mjs`) — enforced at dev time via `vite-plugin-checker` with `useFlatConfig: true`
-- **`vite-plugin-checker`** — runs vue-tsc and ESLint during dev (disabled at build time)
-- **`skott`** — circular dependency detection (`pnpm run circular-check`)
+- **Node.js 26** + **pnpm**, both pinned via `devEngines` in `package.json` (no Corepack)
+- **Vite 8**, **vitest v5**, **`typescript-native-bridge`** (tsgo) as `typescript`
 - **ES2020 lib target** (`tsconfig.app.json`) — no ES2021+ built-ins without polyfills
+- Details: `.agents/toolchain.md`
 
 ### Essential Commands
 
 ```bash
-pnpm run bootstrap      # Install git hooks (after clone)
+pnpm run prepare        # Install git hooks (runs automatically on `pnpm i`)
 pnpm run dev            # Start development server (port 8080)
 pnpm run build          # Production build
 pnpm run type-check     # TypeScript validation (vue-tsc)
@@ -90,68 +105,32 @@ pnpm run circular-check # Check for circular dependencies
 
 ### File Organization
 
-```text
-src/
-├── api/                # WebSocket (custom JSON-RPC) client (`socketActions.ts`)
-├── components/
-│   ├── common/         # Shared dialogs & status components (auto-imported)
-│   ├── layout/         # App shell: AppBar, AppDrawer, etc. (auto-imported)
-│   ├── settings/       # Settings page components
-│   ├── ui/             # Reusable: AppBtn, AppDialog, AppChart (auto-imported)
-│   └── widgets/        # 27 feature widget dirs: bedmesh/, camera/, console/, filesystem/, macros/, mmu/, thermals/, toolhead/, etc.
-├── directives/         # Custom Vue directives (v-safe-html for DOMPurify)
-├── locales/            # i18n YAML files (23 languages)
-├── mixins/             # Vue mixins (StateMixin, FilesMixin, etc.)
-├── monaco/             # Monarch tokenizers and editor themes
-├── plugins/            # Vue plugins (i18n, socketClient, vuetify, filters, colorSet)
-├── router/             # Vue Router (hash mode) — no route-level auth guards
-├── scss/               # Global styles and Vuetify variable overrides
-├── store/              # 28 Vuex modules (printer, files, config, webcams, etc.)
-├── types/              # UI-specific TypeScript types
-├── typings/            # Global .d.ts declarations (Klipper, Moonraker namespaces)
-├── util/               # Helper functions (30+)
-├── views/              # Page components (Dashboard, Console, Jobs, etc.)
-└── workers/            # Web Workers (parseGcode, mjpegStream, sandboxedEval, Monaco language providers)
-```
+- `src/typings/` — global `.d.ts` (`Klipper`, `Moonraker` namespaces); `src/types/` — UI-only types
+- `src/components/widgets/<feature>/` — feature widgets; `src/views/` — routed pages
+- `src/workers/` — Web Workers (G-code parsing, MJPEG, sandboxed eval, Monaco providers)
 
 ### Router & Authentication
 
 - Hash-based routing (`#/path`)
-- Views lazy-loaded via dynamic imports: `component: () => import('@/views/X.vue')`
-- No route-level auth guard — authentication is handled entirely by `App.vue`: `socketReady` → render main app; `socketAuthenticating` → render Login overlay; else → render `SocketDisconnected`. Navigating to `/login` is redirected to `home` (the route no longer exists)
-- Socket state machine (`src/store/socket/actions.ts`): `initializing → {connecting | disconnected} → identifying → {ready | authenticating}`. `initializing` is the one-shot startup state; the app begins here and leaves it once `$socket.connect()` runs — transitioning to `connecting` (valid URL) or `disconnected` (empty URL). Every transition goes through `socket/onSetStatus`, which validates the edge against `VALID_TRANSITIONS`, commits the new status, and runs side-effects for the destination state. Entering `connecting` clears per-socket identity (`connectionId`, `acceptingNotifications`); `ready → connecting` additionally resets modules holding live data (charts + `MODULES_TO_RESET_ON_DROP`). Re-running `appInit` (instance switch) calls `store.dispatch('reset')` which mutates socket state back to `initializing` directly via `setReset`, bypassing the state machine
-- JWT auth over WebSocket: `runIdentify` sends `server.connection.identify` with the stored user token (refreshed proactively if expired); if both tokens are expired, identify is called without a token (anonymous/trusted identify). On success it awaits the post-auth bootstrap — every Moonraker DB namespace Fluidd owns (skipping any with empty ROOTS), then `server.info`, `server.config`, `machine.proc_stats`, `machine.system_info`, and `server.files.list('config')` — before transitioning to `ready`; on failure → `authenticating`. `server.connection.identify` is one-shot per socket, so the logout→login path (same physical socket, new user via `access.login`) skips the identify call (connectionId already set) and runs only the bootstrap before transitioning to `ready`. The `ready` transition itself has no side-effects — entering `ready` simply unblocks the main app render
-- `auth/login` stores the fresh tokens then dispatches `socket/onSetStatus` with `identifying` to re-identify the live socket. `auth/logout` (full) transitions the socket to `authenticating`; the socket stays open and `App.vue` renders the Login overlay while `socket.status === 'authenticating'`, so login continues over the existing connection via `access.info` / `access.login`. `notifyUserLoggedOut` (fired when Moonraker invalidates the session) does the same
-- Token refresh policy (`getAccessToken` in `src/store/socket/actions.ts`): valid access token → use it; expired access token + valid refresh token → call `access.refresh_jwt` and use the new token; refresh rejected with code 401 (or both tokens unusable) → clear both from localStorage and identify anonymously; refresh rejected with anything else (transient: socket drop, network) → keep tokens, return `null`, let the next identify cycle retry
+- No route-level auth guard — `App.vue` picks main app / Login / `SocketDisconnected` from socket status; see `.agents/socket.md`
 - Key routes: `/`, `/console`, `/jobs`, `/tune`, `/diagnostics`, `/timelapse`, `/history`, `/system`, `/configure`, `/settings`, `/camera/:cameraId`, `/preview`
 
 ### Icons & Theming
 
-- MDI icons via `@mdi/js` — mapped in `src/globals.ts` (`Icons` object, ~228 mappings)
+- MDI icons via `@mdi/js` — mapped in `src/globals.ts` (`Icons` object)
 - Usage: `<v-icon>{{ $globals.Icons.close }}</v-icon>`
 - Vuetify theme with custom dark/light overrides in `src/scss/variables.scss`
 - PWA support with service worker in `src/sw.ts` (Workbox, injectManifest strategy)
-
-### Monaco Editor
-
-- Setup in `src/components/widgets/filesystem/setupMonaco.ts` (includes worker environment setup)
-- Monarch tokenizers for `gcode`, `klipper-config`, `moonraker-config`, `log` languages (in `src/monaco/language/*.monarch.ts`)
-- Custom CodeLens providers (links to Klipper/Moonraker docs from config sections)
-- CodeLens and document symbol providers for `klipper-config` and `moonraker-config`; folding range provider for `klipper-config`, `moonraker-config`, and `gcode`
-- Language providers run in dedicated Web Workers (`monacoCodeLensWorker`, `monacoDocumentSymbolsWorker`, `monacoFoldingRangesWorker`)
 
 ## Integration Points
 
 ### Klipper/Moonraker Communication
 
-- All printer commands via `SocketActions` methods — both init and live data flow over a single WebSocket
-- Store updates from WebSocket events (not polling)
 - File operations through Moonraker's file API (`src/store/files/`)
 - File uploads/downloads are the sole consumer of `axios` — direct calls in `src/mixins/files.ts` (for upload/download progress, which `fetch` cannot report for uploads), authenticated with a oneshot token fetched via `SocketActions.accessOneshotToken()`. There is no HTTP client plugin, and the rest of the app uses `fetch` or the WebSocket
 
 ### Component Communication
 
-- Parent-child: Props down, events up
 - Cross-component: Vuex store or `EventBus` (`src/eventBus.ts`)
 - Flash messages: `EventBus.$emit(text, { timeout })` — displayed by `FlashMessage` component
 
@@ -164,25 +143,36 @@ src/
 
 ## Testing Conventions
 
-- Unit tests in `src/util/__tests__/*.spec.ts` with Vitest + jsdom
-- Monarch tokenizer tests co-located in `src/monaco/language/__tests__/` — use shared `tokenize-helper.ts` (`registerLanguage`, `tokenizeLines`, `tokenBuilder`)
-- Global test functions (`describe`, `it`, `expect`) — `globals: true` in vitest config
-- Setup file: `tests/unit/setup.ts` — includes `CSS.escape` and `window.matchMedia` polyfills required by Monaco in jsdom
+- Unit tests in any `src/**/__tests__/*.spec.ts` — not just `src/util/`; e.g.
+  `src/workers/__tests__/parseGcode.spec.ts`. `tsconfig.vitest.json` includes `src/**/__tests__/*`
+  at any depth, plus `src/typings/*.d.ts` so specs can reference the `Klipper`/`Moonraker`
+  namespaces, and `tshelpers.d.ts`, which `src/typings` builds on (`TSHelpers.SnakeToCamelCase`)
+- Global test functions (`describe`, `it`, `expect`, `vi`, `afterEach`, …) — `globals: true` in
+  vitest config, typed via `/// <reference types="vitest/globals" />` in `env.d.ts`; specs import
+  no vitest symbols
 - Time manipulation utility: `timeTravel(date, callback)` in `tests/unit/utils.ts`
 - Parameterized tests: `it.each([...])` pattern
 - Test store actions/mutations independently from UI
+- jsdom opt-in, `location`, `fetch` stubs, `Float32Array` precision: see `.agents/testing.md`
 
 ## Code Style
 
 - Source must pass linting with **zero warnings and zero type errors** — run `pnpm run lint` and `pnpm run type-check` before committing
-- Vue class-style components with `vue-property-decorator` (`@Component`, `@Prop`, `@VModel`, `Mixins()`)
-- ESLint enforced: `neostandard` + `pluginVue.configs['flat/vue2-recommended']` + `pluginRegexp` + `@vue/eslint-config-typescript`
 - `.editorconfig` rules: 2 spaces, LF line endings, UTF-8, trim trailing whitespace, max line 100 (code)
 - camelCase for variables/methods, PascalCase for components
-- Any link opening a new tab (`target="_blank"`) **must** also set `rel="noopener noreferrer"` — applies to `<a>`, `<v-btn>`/`<app-btn>` with `:href`, and any HTML strings rendered via `v-safe-html` (e.g. `src/util/link-external-urls.ts`)
+- `src/components/ui/` components put a kebab-case class named after the component on their main
+  element (`AppInlineChart` → `app-inline-chart`), with BEM `__element` classes for inner parts
+  (`app-inline-chart__label`). Their scoped styles target these classes, not Vuetify's
+- Any link opening a new tab (`target="_blank"`) **must** also set `rel="noopener noreferrer"` — applies to `<a>`, `<v-btn>`/`<app-btn>` with `:href`, and any HTML strings rendered via `v-safe-html` (e.g. `src/util/html-helpers.ts`)
+- Render plain text as plain text: `<span class="text-pre-wrap">{{ value }}</span>`, on one line, not `v-text` or `v-safe-html` — see `.agents/html-rendering.md`
 - Use `consola` for logging, not `console.log` (configured in `src/setupConsola.ts` — warn in prod, verbose in dev)
 - Type imports: `import type { ... }` for types only (`verbatimModuleSyntax: true`)
 - `satisfies` keyword for store module type checking
+- `decimalRound(value, places)` (`src/util/decimal-round.ts`) is the shared rounding helper — use it
+  instead of ad-hoc `Math.round(value * 100) / 100`
+- **Stable `v-for` keys** — key by identity, never by index (`` :key="`component::${component.name}`" ``).
+  Separators belong inside the loop with their own key (`` :key="`component:divider:${component.name}`" ``)
+  rather than a trailing `v-if="i < items.length - 1"` sibling
 - No double-cast type assertions (`as unknown as T`) — use a proper TypeScript type guard instead (`in`, `typeof`, `instanceof`, or a custom type predicate):
 
   ```typescript
@@ -205,100 +195,22 @@ src/
 - **PR branches** must be off a branch other than `develop` or `master`
 - **Clean develop** preferred: squash and rebase feature branches prior to merge
 - **CHANGELOG visibility**: only `feat`, `fix`, `perf`, `refactor` appear in `CHANGELOG.md` (configured in `.versionrc.json`)
-- **CI pipeline order**: `pnpm i --frozen-lockfile` → `lint --no-fix` → `type-check` → `test:unit` → `circular-check` → `build`
+- CI pipeline, reusable workflows, bundle-size report: see `.agents/ci.md`
 
 ## Common Gotchas
 
-- Vue 2.7 limitations: no Composition API in production builds
-- WebSocket reconnection handled automatically by `socketClient.ts`
-- File uploads use FormData with progress tracking in store
-- Dynamic imports for code splitting (see `vue-echarts-chunk.ts`, `src/dynamicImports.ts`)
 - SCSS deprecation warnings silenced: `import`, `global-builtin`, `slash-div`, `if-function`
 - `@/scss/variables` auto-injected into all SCSS/Sass files via Vite config
-- `path` aliased to `path-browserify` for browser compatibility
 - Strict Vuex mode enabled only in dev (`strict: import.meta.env.DEV`)
 - **SVG files auto-optimized on commit** — pre-commit hook runs SVGO on staged `.svg`, `.vue`, and `src/globals.ts` files
 - **`VUE_` env prefix required** — only env vars prefixed `VUE_` are exposed to app code via `import.meta.env` (Vite `envPrefix`)
 - **`import.meta.env.VERSION`** and **`import.meta.env.HASH`** (short git hash) are injected at build time
 - **`server/config.json`** is the runtime config source (deployed as `dist/config.json`) — contains theme presets, endpoints, hosted flag
+- **`npm` and `npx` refuse to run inside this repo** — `devEngines.packageManager` names `pnpm`
+  with `onFail: download`, which npm reads as a hard `EBADDEVENGINES` failure (no flag overrides
+  it, `engine-strict` included). Use `pnpm dlx` in place of `npx`, and install pnpm itself from
+  outside the clone
 - **Translations managed via Weblate** — do not directly edit non-English locale files in `src/locales/`
-
-## Dev Container
-
-- VSCode Dev Container (`.devcontainer/`) bundles a `docker-klipper-simulavr` container — real Klipper/Moonraker simulation on port 7125, Fluidd on port 8080
-- `postCreateCommand` runs `pnpm i --frozen-lockfile && pnpm run bootstrap` automatically
-
-## Documentation Site
-
-- **Zensical** (Material for MkDocs successor) — static site generator in `docs/`
-- Config: `docs/zensical.toml` — nav, theme, extensions, social links
-- Content: `docs/docs/` — Markdown files with YAML frontmatter
-- Overrides: `docs/overrides/` — custom Jinja2 templates (header, htmltitle)
-- Custom CSS: `docs/docs/stylesheets/extra.css` — Fluidd brand colors
-- Glossary: `docs/includes/glossary.md` — abbreviation tooltips auto-appended to all pages
-- Lint: `markdownlint --config docs/.markdownlint.json docs/docs/`
-- Install: `cd docs && python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`
-- Build: `cd docs && zensical build --clean`
-- Serve: `cd docs && zensical serve` or `pnpm run serve:docs` (localhost:8000)
-- Deploy: GitHub Actions (`.github/workflows/docs.yml`) — builds on push to `master`, uploads Pages artifact via `actions/upload-pages-artifact`, deploys via `actions/deploy-pages`
-
-### Documentation Structure
-
-```text
-docs/
-├── docs/                  # Markdown content
-│   ├── index.md           # Homepage
-│   ├── getting-started.md # Installation (KIAUH, Docker, Manual, fluidd.xyz, FluiddPI)
-│   ├── configuration.md   # Fluidd Config, Klipper, Moonraker, Multiple Printers
-│   ├── customize.md       # Layout, themes, hiding components
-│   ├── features/
-│   │   ├── index.md           # Features overview (section landing page)
-│   │   ├── authorization.md
-│   │   ├── cameras.md
-│   │   ├── console.md
-│   │   ├── diagnostics.md
-│   │   ├── file-editor.md     # Monaco editor features, syntax, CodeLens, folding
-│   │   ├── file-manager.md    # File browser, upload, search, previews, drag-and-drop
-│   │   ├── job-queue.md       # Sequential printing queue
-│   │   ├── keyboard-shortcuts.md  # Global, editor, console keyboard shortcuts
-│   │   ├── localization.md
-│   │   ├── macros.md
-│   │   ├── multi-material.md  # Multiple extruders + Spoolman
-│   │   ├── multiple-printers.md
-│   │   ├── printing.md        # G-code viewer, thumbnails, bed mesh, print history
-│   │   ├── slicer-uploads.md
-│   │   ├── system-and-notifications.md  # System info + notifications
-│   │   ├── thermals.md        # Chart, presets, sensors
-│   │   ├── third-party-integrations.md  # Kalico, Happy Hare, AFC, Beacon, Obico, OctoEverywhere, etc.
-│   │   ├── timelapse.md
-│   │   └── updates.md
-│   ├── development.md     # Dev container, local dev, localization
-│   ├── faq.md             # Organized by topic (Setup, Cameras, System, Printing)
-│   └── sponsors.md
-├── includes/
-│   └── glossary.md        # Abbreviation definitions (auto-appended)
-├── overrides/             # Jinja2 template overrides
-├── zensical.toml          # Site configuration
-└── .markdownlint.json     # Lint rules (MD013 and MD025 disabled)
-```
-
-### Documentation Conventions
-
-- Frontmatter: `title` (required), `icon` (top-level pages only, Lucide icons)
-- Images: `/assets/images/` path, stored in `docs/docs/assets/images/`
-- Code blocks must always have a language tag: `ini` for Klipper/Moonraker config, `bash` for shell commands, `json` for JSON, `text` when no language applies
-- Zensical uses Python-Markdown which requires 4-space indentation per nesting level for all block-level elements nested in lists (sub-lists, paragraphs, code blocks, blockquotes) — no tabs
-- Tables must use aligned pipe style (columns padded to equal width)
-- Links: use `{.md-button}` attribute for standalone action links
-- Keys: use `++key++` syntax (pymdownx.keys extension) instead of `<kbd>`
-- Terminology: G-code (not gcode/Gcode), Wi-Fi (not WiFi), GitHub (not Github), Node.js (not NodeJS), SD card (not SDCard), em dash (—) not hyphen (-) for parenthetical dashes
-- Klipper macro names: format as inline code (e.g., `PAUSE`, `SET_PAUSE_AT_LAYER`, `_CLIENT_VARIABLE`)
-- Klipper/Moonraker section names and config variable names: format as inline code (e.g., `[virtual_sdcard]`, `enable_object_processing`) — exception: leave unformatted when used as markdown headings
-- Glossary terms (AFC, API, CNC, CORS, JWT, MCU, MMU, MPC, PID, etc.) get automatic tooltips via `docs/includes/glossary.md`
-- When introducing acronyms in docs, check if they exist in the glossary — if not, assess whether they should be added (domain-specific or non-obvious acronyms: yes; universally known ones like USB, HTTP, CPU: no)
-- **Before committing docs changes**, always run:
-  - `markdownlint --config docs/.markdownlint.json docs/docs/` — must be clean
-  - `codespell docs/docs/` — must be clean
 
 ## Communication Style
 

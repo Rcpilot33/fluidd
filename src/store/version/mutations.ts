@@ -1,13 +1,13 @@
 import type { MutationTree } from 'vuex'
 import type { VersionState } from './types'
-import { defaultState } from './state'
+import { createState } from './state'
 
 export const mutations = {
   /**
    * Reset state
    */
   setReset (state) {
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
   },
 
   setUpdateStatus (state, payload: Partial<Moonraker.UpdateManager.StatusResponse>) {
@@ -17,7 +17,7 @@ export const mutations = {
     }
   },
 
-  setUpdateResponse (state, payload: Moonraker.UpdateManager.UpdateResponse) {
+  setUpdateResponse (state, payload: Moonraker.UpdateManager.UpdateResponseEvent) {
     // If we get a complete === true, then assume the update is complete
     // and set busy to false also.
     if (payload.complete) {

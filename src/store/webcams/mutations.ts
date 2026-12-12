@@ -1,11 +1,11 @@
 import Vue from 'vue'
 import type { MutationTree } from 'vuex'
 import type { WebcamsState } from './types'
-import { defaultState } from './state'
+import { createState } from './state'
 
 export const mutations = {
   setReset (state) {
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
   },
 
   setInitWebcams (state, payload: { activeWebcam?: string }) {
@@ -34,9 +34,11 @@ export const mutations = {
     }
 
     if (state.activeWebcam === payload) state.activeWebcam = 'all'
+    if (state.sessionWebcam === payload) state.sessionWebcam = null
   },
 
   setActiveWebcam (state, payload: string) {
     state.activeWebcam = payload
+    state.sessionWebcam = payload
   }
 } satisfies MutationTree<WebcamsState>

@@ -4,11 +4,10 @@ export type { M191Setting } from '@/util/m191-settings'
 export type { GlobalPrTouchSurface } from '@/util/prtouch-global-offsets'
 
 export interface ConsoleState {
-  // [key: string]: string;
   consoleCommand: string;
   consoleSearch: string;
-  console: ConsoleEntry[]; // console stream
-  gcodeHelp: Moonraker.KlippyApis.GcodeHelpResponse; // known commands
+  console: Readonly<ConsoleEntry>[]; // console stream
+  gcodeHelp: Readonly<Moonraker.KlippyApis.GcodeHelpResponse>; // known commands
   consoleEntryCount: number; // give each console entry a unique id.
   commandHistory: string[];
   autoScroll: boolean;
@@ -30,6 +29,11 @@ export interface ConsoleEntry {
   type: 'command' | 'response' | 'action';
 }
 
+export interface ConsoleLogEntry {
+  id: number;
+  message: string;
+}
+
 export type ConsoleFilterType = 'contains' | 'starts-with' | 'expression'
 
 export interface ConsoleFilter {
@@ -44,14 +48,22 @@ export interface PromptDialog {
   open: boolean;
   title?: string;
   items: PromptDialogItem[];
-  footerButtons: PromptDialogButton[]
+  pendingItems: PromptDialogItem[] | null;
+  footerButtons: PromptDialogButton[];
 }
 
-export type PromptDialogItem = PromptDialogItemText | PromptDialogItemButton
+export type PromptDialogItem = PromptDialogItemText | PromptDialogItemButtonGroup | PromptDialogItemButton
 
 export interface PromptDialogItemText {
   type: 'text';
+  id: number;
   text: string;
+}
+
+export interface PromptDialogItemButtonGroup {
+  type: 'button_group';
+  id: number;
+  buttons: PromptDialogButton[];
 }
 
 export interface PromptDialogItemButton extends PromptDialogButton {
@@ -94,6 +106,7 @@ export interface M191SettingsDialog {
 }
 
 export interface PromptDialogButton {
+  id: number;
   text: string;
   command?: string;
   color?: string;

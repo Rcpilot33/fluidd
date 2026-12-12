@@ -1,5 +1,5 @@
 // For format details, see https://aka.ms/devcontainer.json. For config options, see the
-// README at: https://github.com/devcontainers/templates/tree/main/src/alpine
+// README at: https://github.com/devcontainers/templates/tree/main/src/debian
 {
   "name": "Fluidd Dev",
   "dockerComposeFile": "docker-compose.yml",
@@ -18,7 +18,7 @@
   },
   "features": {
   },
-  "postCreateCommand": "pnpm i --frozen-lockfile && pnpm run bootstrap",
+  "postCreateCommand": "sudo chown node:node node_modules && pnpm i --frozen-lockfile",
   "customizations": {
     "vscode": {
       "extensions": [

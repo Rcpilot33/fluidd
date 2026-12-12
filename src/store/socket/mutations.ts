@@ -1,10 +1,10 @@
 import type { MutationTree } from 'vuex'
-import type { SocketState, SocketStatus } from './types'
-import { defaultState } from './state'
+import type { SocketRetry, SocketState, SocketStatus } from './types'
+import { createState } from './state'
 
 export const mutations = {
   setReset (state) {
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
   },
 
   setStatus (state, payload: SocketStatus) {
@@ -17,5 +17,13 @@ export const mutations = {
 
   setConnectionId (state, payload: number | null) {
     state.connectionId = payload
+  },
+
+  setRetry (state, payload: SocketRetry | null) {
+    state.retry = payload
+  },
+
+  setStalled (state, payload: boolean) {
+    state.stalled = payload
   }
 } satisfies MutationTree<SocketState>

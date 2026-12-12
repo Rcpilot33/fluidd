@@ -2,15 +2,48 @@ import type _Vue from 'vue'
 import { consola } from 'consola'
 import { camelCase, mergeWith } from 'lodash-es'
 import type { TypedStore } from '@/store'
+import type { SocketError } from '@/util/is-socket-error'
 
 const LOG_PREFIX = '[WEBSOCKET]'
 
-const ALLOWED_RETRIES = 3
-const EXPONENTIAL_BACKOFF = 1.4
+const RETRY_MIN = 1000
+const RETRY_MAX = 15_000
+const RETRY_JITTER = 0.2
+const RETRY_SHOW_AFTER = 5000
 
-const FAST_NOTIFY_KEYS = [
-  'motion_report'
-] as const
+const PING_AFTER = 10_000
+const DEAD_AFTER = 10_000
+
+// Arrays are replaced, not merged index by index
+const mergeCustomizer = (dest: unknown, src: unknown) => Array.isArray(dest) ? src : undefined
+
+const retryDelay = (attempt: number): number => {
+  const base = RETRY_MIN * 2 ** Math.min(attempt, 16)
+
+  return Math.min(RETRY_MAX, Math.round(base * (1 + RETRY_JITTER * (2 * Math.random() - 1))))
+}
+
+// A 5xx is never suppressible — a 503 drives klippy recovery in socket/onSocketError.
+const shouldSuppressError = (
+  error: SocketError,
+  suppressError: SuppressError | undefined
+): boolean => {
+  if (error.code >= 500) {
+    return false
+  }
+
+  if (typeof suppressError !== 'function') {
+    return suppressError === true
+  }
+
+  try {
+    return suppressError(error)
+  } catch (predicateError) {
+    consola.error(`${LOG_PREFIX} suppressError predicate threw`, predicateError)
+
+    return false
+  }
+}
 
 export class WebSocketClient {
   private connection: WebSocket | null = null
@@ -20,13 +53,17 @@ export class WebSocketClient {
   private cache: CachedParams | null = null
   private retryCount = 0
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null
+  private silenceTimeout: ReturnType<typeof setTimeout> | null = null
 
   constructor (options: SocketPluginOptions) {
     this.store = options.store
   }
 
   close () {
-    this.cancelReconnect()
+    this.clearReconnectTimer()
+
+    this.clearSilenceTimer()
+
     if (this.connection) {
       this.clearCacheAndRequests()
       this.connection.onopen = null
@@ -38,9 +75,20 @@ export class WebSocketClient {
   }
 
   connect () {
-    this.cancelReconnect()
+    this.clearReconnectTimer()
+
     this.retryCount = 0
+
     this.openSocket()
+  }
+
+  retryNow () {
+    if (
+      this.reconnectTimeout !== null ||
+      this.store.state.socket.retry !== null
+    ) {
+      this.connect()
+    }
   }
 
   private openSocket () {
@@ -55,23 +103,37 @@ export class WebSocketClient {
       }
 
       this.store.typedDispatch('socket/onSetStatus', 'connecting')
-      this.connection = new WebSocket(url)
+      const connection = new WebSocket(url)
+      this.connection = connection
 
-      this.connection.onopen = () => {
+      this.armDeadTimer()
+
+      connection.onopen = () => {
+        if (this.connection !== connection) return
+
         this.retryCount = 0
+        this.armPingTimer()
         this.store.typedDispatch('socket/onSetStatus', 'identifying')
       }
 
-      this.connection.onclose = (event) => {
+      connection.onclose = (event) => {
+        if (this.connection !== connection) return
+
         consola.debug(`${LOG_PREFIX} Connection closed:`, event)
         this.handleClose()
       }
 
-      this.connection.onerror = (event) => {
+      connection.onerror = (event) => {
+        if (this.connection !== connection) return
+
         consola.error(`${LOG_PREFIX} Connection error:`, event)
       }
 
-      this.connection.onmessage = async (message) => {
+      connection.onmessage = (message) => {
+        if (this.connection !== connection) return
+
+        this.armPingTimer()
+
         // Parse the data packet.
         const socketResponse = JSON.parse(message.data) as SocketResponse
 
@@ -96,7 +158,9 @@ export class WebSocketClient {
 
             consola.debug(`${LOG_PREFIX} Response error:`, socketResponse.error)
 
-            this.store.typedDispatch('socket/onSocketError', socketResponse.error)
+            if (!shouldSuppressError(socketResponse.error, request?.suppressError)) {
+              this.store.typedDispatch('socket/onSocketError', socketResponse.error)
+            }
 
             return
           }
@@ -116,11 +180,8 @@ export class WebSocketClient {
               this.store.dispatch(request.dispatch, result)
             }
 
-            if (request.commit) {
-              this.store.commit(request.commit, result)
-            }
-
             if (request.onFulfilled) {
+              // Unchecked: trusted to match the method's result
               request.onFulfilled(socketResponse.result)
             }
           }
@@ -129,40 +190,36 @@ export class WebSocketClient {
         }
 
         // These are socket notifications (i.e., no specific request was made..)
-        // Dispatch with the name of the method, converted to camelCase.
-        if (socketResponse.params?.[0]) {
+        if (socketResponse.method !== 'notify_status_update') {
+          // Normally, we let notifications through with no cache...
+          this.store.dispatch(`socket/${camelCase(socketResponse.method)}`, socketResponse.params?.[0])
+        } else {
+          // ...However, status notifications come through thick and fast,
+          // so we cache these and send them through every second.
           const [params, eventtime] = socketResponse.params
 
-          if (socketResponse.method !== 'notify_status_update') {
-            // Normally, we let notifications through with no cache...
-            this.store.dispatch(`socket/${camelCase(socketResponse.method)}`, params)
+          if (!this.cache) {
+            // First status update since connecting, send it immediately
+            this.store.typedDispatch('socket/notifyStatusUpdate', params)
+
+            this.cache = { eventtime, params: {} }
+          } else if (eventtime - this.cache.eventtime >= 1) {
+            // A second or more has passed, so flush the cache
+            mergeWith(this.cache.params, params, mergeCustomizer)
+
+            this.store.typedDispatch('socket/notifyStatusUpdate', this.cache.params)
+
+            this.cache = { eventtime, params: {} }
           } else {
-            // ...However, status notifications come through thick and fast,
-            // so we cache these and send them through every second.
+            // motion_report bypasses the cache and is sent immediately
+            const { motion_report, ...otherParams } = params
 
-            // If any of these properties exist, bypass the cache and send immediately
-            for (const key of FAST_NOTIFY_KEYS) {
-              if (key in params) {
-                this.store.typedDispatch('printer/onFastNotifyStatusUpdate', { key, payload: params[key] }, { root: true })
-                delete params[key]
-              }
+            if (motion_report != null) {
+              this.store.typedDispatch('printer/onFastNotifyStatusUpdate', { motion_report }, { root: true })
             }
 
-            const timestamp = eventtime ? eventtime * 1000 : Date.now()
-
-            this.cache = !this.cache
-              ? { timestamp, params }
-              : { timestamp: this.cache.timestamp, params: mergeWith(this.cache.params, params, (dest, src) => Array.isArray(dest) ? src : undefined) }
-
-            // If there's a second or more difference, flush the cache.
-            if (timestamp - this.cache.timestamp >= 1000) {
-              this.store.typedDispatch('socket/notifyStatusUpdate', this.cache.params)
-              this.cache = { timestamp, params: {} }
-            }
+            mergeWith(this.cache.params, otherParams, mergeCustomizer)
           }
-        } else {
-          // No params? Let it through.
-          this.store.dispatch(`socket/${camelCase(socketResponse.method)}`)
         }
       }
     } catch (error: unknown) {
@@ -175,40 +232,95 @@ export class WebSocketClient {
     // If the socket is already marked disconnected, there is nothing left to do.
     if (this.store.state.socket.status === 'disconnected') return
 
-    // retryCount counts failed opens in a chain; ws.onopen zeroes it on any
-    // successful open, so we just increment here and give up at the cap.
-    this.retryCount += 1
-
-    if (this.retryCount > ALLOWED_RETRIES) {
-      this.store.typedDispatch('socket/onSetStatus', 'disconnected')
-      this.clearCacheAndRequests()
-      this.connection = null
-      return
-    }
+    this.clearSilenceTimer()
+    this.clearCacheAndRequests()
+    this.connection = null
 
     this.store.typedDispatch('socket/onSetStatus', 'connecting')
+
+    const delay = retryDelay(this.retryCount)
+
+    this.retryCount += 1
+
+    if (delay >= RETRY_SHOW_AFTER) {
+      this.store.typedCommit('socket/setRetry', { at: Date.now() + delay })
+    }
+
     this.reconnectTimeout = setTimeout(() => {
-      this.reconnectTimeout = null
-      this.openSocket()
-    }, EXPONENTIAL_BACKOFF ** this.retryCount * 1000)
+      this.clearReconnectTimer()
+
+      if (
+        document.hidden ||
+        !navigator.onLine
+      ) {
+        this.store.typedCommit('socket/setRetry', { held: true })
+      } else {
+        this.openSocket()
+      }
+    }, delay)
   }
 
-  private cancelReconnect () {
+  private clearReconnectTimer () {
     if (this.reconnectTimeout !== null) {
       clearTimeout(this.reconnectTimeout)
       this.reconnectTimeout = null
+    }
+
+    if (this.store.state.socket.retry !== null) {
+      this.store.typedCommit('socket/setRetry', null)
+    }
+  }
+
+  private armPingTimer () {
+    this.clearSilenceTimer()
+
+    this.silenceTimeout = setTimeout(() => {
+      consola.debug(`${LOG_PREFIX} No message for ${PING_AFTER} ms`)
+
+      this.emit('server.info', { suppressError: true })
+        .catch(() => {})
+
+      this.armDeadTimer()
+
+      this.store.typedCommit('socket/setStalled', true)
+    }, PING_AFTER)
+  }
+
+  private armDeadTimer () {
+    this.clearSilenceTimer()
+
+    this.silenceTimeout = setTimeout(() => {
+      const connection = this.connection
+
+      consola.debug(`${LOG_PREFIX} No response for ${DEAD_AFTER} ms, replacing the connection`)
+
+      this.handleClose()
+
+      connection?.close()
+    }, DEAD_AFTER)
+  }
+
+  private clearSilenceTimer () {
+    if (this.silenceTimeout !== null) {
+      clearTimeout(this.silenceTimeout)
+      this.silenceTimeout = null
+    }
+
+    if (this.store.state.socket.stalled) {
+      this.store.typedCommit('socket/setStalled', false)
     }
   }
 
   /**
    * Sends data TO the socket
-   * @param method
-   * @param params
    */
-  emit (method: string, options: NotifyOptions = {}) {
-    return new Promise((resolve, reject) => {
+  emit<
+    M extends Moonraker.Method,
+    R extends Moonraker.MethodResult<M> = Moonraker.MethodResult<M>
+  > (method: M, options: EmitOptions<M>) {
+    return new Promise<R>((resolve, reject) => {
       try {
-        const { wait, params, dispatch, commit } = options
+        const { wait, params, dispatch, suppressError } = options
 
         // Any non-'disconnected' state is eligible to emit; physical readiness
         // is enforced by the readyState check below.
@@ -223,7 +335,7 @@ export class WebSocketClient {
 
           const id = this.requestId + 10_000
 
-          const packet: SocketRequest = {
+          const packet: SocketRequest<M> = {
             id,
             method,
             jsonrpc: '2.0'
@@ -233,12 +345,12 @@ export class WebSocketClient {
             packet.params = params
           }
 
-          const request: Request = {
+          const request: Request<EmitOptions<M>['params'], R> = {
             id,
             dispatch,
-            commit,
             params,
             wait,
+            suppressError,
             onFulfilled: resolve,
             onRejected: reject
           }
@@ -282,6 +394,14 @@ export const SocketPlugin = {
     const socket = new WebSocketClient(options)
     Vue.prototype.$socket = socket
     Vue.$socket = socket
+
+    window.addEventListener('online', () => socket.retryNow())
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        socket.retryNow()
+      }
+    })
   }
 }
 
@@ -299,32 +419,54 @@ interface SocketPluginOptions {
   store: TypedStore;
 }
 
-export interface NotifyOptions {
-  params?: Record<string, any>;
+export type SuppressError = boolean | ((error: SocketError) => boolean)
+
+export interface RequestOptions {
   dispatch?: string;
-  commit?: string;
   wait?: string;
+  suppressError?: SuppressError;
 }
 
-interface Request {
+// skipLibCheck hides .d.ts errors, so validate the Methods shape here
+type AssertMethods<T extends Record<keyof T, { params: unknown, result: unknown }>> = T
+export type CheckedMethods = AssertMethods<Moonraker.Methods>
+
+type AssertNotifications<T extends Record<keyof T, [unknown, ...unknown[]] | undefined>> = T
+export type CheckedNotifications = AssertNotifications<Moonraker.Notifications>
+
+type RequestParams<M extends Moonraker.Method> = object extends Moonraker.MethodParams<M>
+  ? Moonraker.MethodParams<M> | undefined
+  : Moonraker.MethodParams<M>
+
+export type EmitOptions<M extends Moonraker.Method> = RequestOptions & (
+  undefined extends RequestParams<M>
+    ? { params?: RequestParams<M> }
+    : { params: RequestParams<M> }
+)
+
+interface Request<P = unknown, R = unknown> {
   id: number;
   dispatch?: string;
-  commit?: string;
-  params?: Record<string, any>;
+  params: P;
   wait?: string;
-  onFulfilled: (value: unknown) => void;
+  suppressError?: SuppressError;
+  // Method syntax (bivariant) so any Request<P, R> fits in `requests`
+  onFulfilled (value: R): void;
   onRejected: (reason?: unknown) => void;
 }
 
-export type ObjectWithRequest<T> = T & {
-  __request__: Request
+// String results are dispatched as `{ result }`
+type DispatchedResult<R> = R extends string ? { result: R } : R
+
+export type ObjectWithRequest<M extends Moonraker.Method> = DispatchedResult<Moonraker.MethodResult<M>> & {
+  __request__: Request<RequestParams<M>, Moonraker.MethodResult<M>>
 }
 
-interface SocketRequest {
-  jsonrpc: string;
+interface SocketRequest<M extends Moonraker.Method> {
+  jsonrpc: '2.0';
   id: number;
-  method: string;
-  params?: Record<string, any>;
+  method: M;
+  params?: RequestParams<M>;
 }
 
 interface SocketResponseBase {
@@ -341,19 +483,16 @@ interface SocketApiErrorResponse extends SocketResponseBase {
   error: SocketError;
 }
 
-interface SocketNotificationResponse extends SocketResponseBase {
-  method: string;
-  params?: [Record<string, any>, number];
-}
+type SocketNotificationResponse = {
+  [N in Moonraker.Notification]: SocketResponseBase & {
+    method: N;
+    params: Moonraker.Notifications[N];
+  }
+}[Moonraker.Notification]
 
 type SocketResponse = SocketApiResponse | SocketApiErrorResponse | SocketNotificationResponse
 
-interface SocketError {
-  code: number;
-  message: string;
-}
-
 interface CachedParams {
-  timestamp: number;
+  eventtime: number; // Klipper's eventtime, in seconds
   params: Record<string, any>;
 }

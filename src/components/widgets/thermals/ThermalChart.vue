@@ -8,10 +8,10 @@
     <e-chart
       ref="chart"
       style="overflow: initial;"
-      :option="options"
-      :update-options="updateOptions"
+      manual-update
       :init-options="initOptions"
       autoresize
+      @hook:mounted="onChartReady"
       @legendselectchanged="handleLegendSelectChanged"
       @legendselected="handleLegendSelectChanged"
       @legendunselected="handleLegendSelectChanged"
@@ -40,10 +40,16 @@
 <script lang='ts'>
 import { markRaw } from 'vue'
 import { Component, Watch, Prop, Ref, Mixins } from 'vue-property-decorator'
-import type { ECharts, EChartsOption, LineSeriesOption } from 'echarts'
+import type { ECharts, EChartsInitOpts, EChartsOption, LineSeriesOption } from 'echarts'
 import getKlipperType from '@/util/get-klipper-type'
+import { chartBufferSource } from '@/util/chart-buffer'
+import { smoothChartSource } from '@/util/chart-smoothing'
+import type { ChartBuffer, ChartDataSource } from '@/store/charts/types'
+import { tooltipValueByDimension } from '@/util/chart-tooltip'
+import { isDutyCycleSubKey, isThermalLegendSelected, parseThermalColumn, thermalColumn, thermalSubKeys } from '@/store/charts/thermal-columns'
+import type { ThermalSubKey } from '@/store/charts/thermal-columns'
 import BrowserMixin from '@/mixins/browser'
-import type { ChartData, ChartSelectedLegends } from '@/store/charts/types'
+import type { ChartSelectedLegends } from '@/store/charts/types'
 
 @Component({})
 export default class ThermalChart extends Mixins(BrowserMixin) {
@@ -51,34 +57,32 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
   readonly narrow?: boolean
 
   @Ref('chart')
-  readonly chart!: ECharts
+  readonly chart?: ECharts
 
-  // Stable references so component re-renders (e.g. toggling pause) don't cause
-  // vue-echarts to dispose/re-init the chart or re-apply the options, both of
-  // which would wipe the imperatively-set dataset and blank the chart.
-  readonly updateOptions = Object.freeze({ notMerge: false })
-  readonly initOptions = Object.freeze({ renderer: 'canvas' })
+  // Stable reference so re-renders don't make vue-echarts re-init the chart.
+  readonly initOptions: EChartsInitOpts = Object.freeze({ renderer: 'canvas' })
 
-  loading = false
   paused = false
   series: LineSeriesOption[] = []
   initialSelected: Record<string, boolean> = {}
+
+  discoveredColumns?: ReadonlyMap<string, Float64Array>
+  discoveredColumnCount = -1
+  discoveredSensors: readonly string[] = []
 
   togglePause () {
     this.paused = !this.paused
 
     if (!this.paused) {
-      this.onDataChange(this.chartData)
+      this.onDataChange()
     }
   }
 
   handleLegendSelectChanged (event: { selected: Record<string, boolean> }) {
+    this.initialSelected = event.selected
     this.$typedDispatch('charts/saveSelectedLegends', event.selected)
 
-    if (
-      this.chart &&
-      !this.loading
-    ) {
+    if (this.chart) {
       const show = this.showPowerAxis(event.selected)
 
       this.chart.setOption({
@@ -93,8 +97,36 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
     }
   }
 
-  get chartData (): Readonly<ChartData>[] {
-    return this.$typedState.charts.chart
+  get thermalChartBuffer (): ChartBuffer {
+    return this.$typedState.charts.thermal
+  }
+
+  // Vue 2 doesn't observe typed array writes - `revision` is the signal.
+  get chartRevision (): number {
+    return this.thermalChartBuffer.revision
+  }
+
+  get chartSmoothingWindow (): number {
+    return this.$typedState.config.uiSettings.general.chartSmoothingWindow
+  }
+
+  // Only temperatures are noisy; targets and duty cycles are exact.
+  get smoothableKeys (): string[] {
+    return this.seriesNames
+      .filter(name => parseThermalColumn(name).sub == null)
+  }
+
+  get seriesNames (): string[] {
+    return this.series
+      .map(series => series.name as string)
+  }
+
+  get smoothedChartData (): ChartDataSource {
+    return smoothChartSource(
+      chartBufferSource(this.thermalChartBuffer),
+      this.smoothableKeys,
+      this.chartSmoothingWindow
+    )
   }
 
   get chartableSensors (): string[] {
@@ -111,69 +143,135 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
 
   @Watch('sensorColors', { deep: true })
   onSensorColorsChange () {
-    if (!this.chart || this.loading) return
+    if (!this.chart) return
 
     for (const series of this.series) {
-      const baseKey = (series.name as string).replace(/(#target|#power|#speed)$/, '')
+      const baseKey = parseThermalColumn(series.name as string).sensor
       const color = this.seriesColor(baseKey)
+
       series.color = color
-      if (series.lineStyle) series.lineStyle.color = color
+
+      if (series.lineStyle) {
+        series.lineStyle.color = color
+      }
     }
 
     // Merge (no notMerge) so the imperatively-set dataset is preserved.
     this.chart.setOption({ series: this.series })
   }
 
-  @Watch('chartData')
-  onDataChange (data: any) {
+  // Watch the raw inputs so the paused check below can skip smoothing work.
+  @Watch('chartRevision')
+  @Watch('chartSmoothingWindow')
+  onDataChange () {
     if (
-      this.chart &&
-      !this.loading &&
-      !this.paused
+      !this.chart ||
+      this.paused
     ) {
+      return
+    }
+
+    const seriesCount = this.series.length
+
+    this.initSeries()
+
+    if (seriesCount === 0) {
+      // Series deferred at creation (empty store): build now and re-apply.
+      if (this.series.length > 0) {
+        this.onChartReady()
+      }
+
+      return
+    }
+
+    if (this.series.length > seriesCount) {
+      // Merge (no notMerge) so zoom/legend state isn't dropped.
       this.chart.setOption({
-        dataset: {
-          source: data
-        }
+        series: this.series,
+        legend: { selected: this.initialSelected }
       })
+    }
+
+    // Merging recurses into typed arrays index by index, leaving stale rows.
+    this.chart.setOption({
+      dataset: {
+        source: this.smoothedChartData
+      }
+    }, { replaceMerge: 'dataset' })
+  }
+
+  // Merge so the imperatively-set dataset and legend selection are preserved.
+  @Watch('options')
+  onOptionsChange (options: EChartsOption) {
+    if (!this.chart) {
+      return
+    }
+
+    this.chart.setOption(options)
+  }
+
+  created () {
+    this.initSeries()
+  }
+
+  // Builds series for any chartable column that has data but no series yet.
+  initSeries () {
+    const { columns } = this.thermalChartBuffer
+    const sensors = this.chartableSensors
+
+    // Runs on every append, but only a new column or sensor adds a series.
+    if (
+      columns === this.discoveredColumns &&
+      columns.size === this.discoveredColumnCount &&
+      sensors === this.discoveredSensors
+    ) {
+      return
+    }
+
+    this.discoveredColumns = columns
+    this.discoveredColumnCount = columns.size
+    this.discoveredSensors = sensors
+
+    const existing = new Set(this.seriesNames)
+    const newSeries: LineSeriesOption[] = []
+
+    const addSeries = (key: string, sub?: ThermalSubKey) => {
+      const column = thermalColumn(key, sub)
+
+      if (columns.has(column) && !existing.has(column)) {
+        newSeries.push(this.createSeries(key, sub))
+        existing.add(column)
+      }
+    }
+
+    sensors.forEach((key) => {
+      addSeries(key)
+
+      for (const sub of thermalSubKeys) {
+        addSeries(key, sub)
+      }
+    })
+
+    if (newSeries.length > 0) {
+      this.series = markRaw([...this.series, ...newSeries])
     }
   }
 
-  mounted () {
-    this.init()
-    this.loading = false
+  // Apply the full options + current data once the chart is ready.
+  onChartReady () {
+    if (!this.chart) return
+
+    this.chart.setOption({
+      ...this.options,
+      dataset: {
+        source: this.smoothedChartData
+      }
+    }, { notMerge: true })
   }
 
   beforeDestroy () {
     if (typeof window === 'undefined') return
-    if (this.chart) {
-      this.chart.dispose()
-    }
-  }
-
-  init () {
-    // Create the series and associated legends.
-    const dataKeys = Object.keys(this.chartData[0])
-    const keys = this.chartableSensors
-    const series: LineSeriesOption[] = []
-
-    keys.forEach((key) => {
-      series.push(this.createSeries(key))
-
-      if (dataKeys.includes(`${key}#target`)) {
-        series.push(this.createSeries(key, '#target'))
-      }
-
-      if (dataKeys.includes(`${key}#power`)) {
-        series.push(this.createSeries(key, '#power'))
-      }
-
-      if (dataKeys.includes(`${key}#speed`)) {
-        series.push(this.createSeries(key, '#speed'))
-      }
-    })
-
-    this.series = markRaw(series)
+    this.chart?.dispose()
   }
 
   get options (): EChartsOption {
@@ -257,36 +355,43 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
           params
             .forEach((param: any) => {
               if (
-                param.seriesName &&
-                !param.seriesName.endsWith('#target') &&
-                !param.seriesName.endsWith('#power') &&
-                !param.seriesName.endsWith('#speed') &&
-                param.value[param.seriesName] != null
+                !param.seriesName ||
+                parseThermalColumn(param.seriesName).sub != null
               ) {
-                const name = param.seriesName.trim().split(/\s+/).pop() || ''
-                text += `
-                  <div>
-                    ${param.marker}
-                    <span style="font-size:${fontSize}px;color:${fontColor};font-weight:400;margin-left:2px">
-                      ${this.$filters.prettyCase(name)}:
-                    </span>
-                    <span style="float:right;margin-left:20px;font-size:${fontSize}px;color:${fontColor};font-weight:900">
-                      ${param.value[param.seriesName].toFixed(2)}<small>°C</small>`
-
-                if (param.value[`${param.seriesName}#target`] != null) {
-                  text += ` / ${param.value[`${param.seriesName}#target`].toFixed()}<small>°C</small>`
-                }
-                if (param.value[`${param.seriesName}#power`] != null) {
-                  text += ` / ${(param.value[`${param.seriesName}#power`] * 100).toFixed()}<small>%</small>`
-                }
-                if (param.value[`${param.seriesName}#speed`] != null) {
-                  text += ` / ${(param.value[`${param.seriesName}#speed`] * 100).toFixed()}<small>%</small>`
-                }
-                text += `</span>
-                  <div style="clear: both"></div>
-                </div>
-                <div style="clear: both"></div>`
+                return
               }
+
+              const valueAt = (name: string) => tooltipValueByDimension(param, name)
+
+              const temperature = valueAt(param.seriesName)
+              if (temperature == null) return
+
+              const name = param.seriesName.trim().split(/\s+/).pop() || ''
+              text += `
+                <div>
+                  ${param.marker}
+                  <span style="font-size:${fontSize}px;color:${fontColor};font-weight:400;margin-left:2px">
+                    ${this.$filters.prettyCase(name)}:
+                  </span>
+                  <span style="float:right;margin-left:20px;font-size:${fontSize}px;color:${fontColor};font-weight:900">
+                    ${temperature.toFixed(2)}<small>°C</small>`
+
+              const target = valueAt(thermalColumn(param.seriesName, 'target'))
+              if (target != null) {
+                text += ` / ${target.toFixed()}<small>°C</small>`
+              }
+              const power = valueAt(thermalColumn(param.seriesName, 'power'))
+              if (power != null) {
+                text += ` / ${(power * 100).toFixed()}<small>%</small>`
+              }
+              const speed = valueAt(thermalColumn(param.seriesName, 'speed'))
+              if (speed != null) {
+                text += ` / ${(speed * 100).toFixed()}<small>%</small>`
+              }
+              text += `</span>
+                <div style="clear: both"></div>
+              </div>
+              <div style="clear: both"></div>`
             })
           return text
         }
@@ -395,9 +500,9 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
     return this.$colorset.next(getKlipperType(baseKey), baseKey, this.sensorColors[baseKey])
   }
 
-  createSeries (baseKey: string, subKey?: '#target' | '#power' | '#speed'): LineSeriesOption {
+  createSeries (baseKey: string, subKey?: ThermalSubKey): LineSeriesOption {
     // Grab the color
-    const key = `${baseKey}${subKey ?? ''}`
+    const key = thermalColumn(baseKey, subKey)
     const color = this.seriesColor(baseKey)
 
     // Base properties
@@ -428,7 +533,7 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
     }
 
     // If this is a target, adjust its display.
-    if (subKey === '#target') {
+    if (subKey === 'target') {
       series.yAxisIndex = 0
       series.lineStyle!.width = 1
       series.lineStyle!.type = 'dashed'
@@ -437,7 +542,7 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
     }
 
     // If this is a power or speed, adjust its display.
-    if (subKey === '#power' || subKey === '#speed') {
+    if (isDutyCycleSubKey(subKey)) {
       series.yAxisIndex = 1
       series.lineStyle!.width = 1
       series.lineStyle!.type = 'dotted'
@@ -446,7 +551,7 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
     }
 
     // Set the initial legend state (power and speed default off)
-    this.initialSelected[key] = this.chartSelectedLegends[key] ?? (subKey !== '#power' && subKey !== '#speed')
+    this.initialSelected[key] = isThermalLegendSelected(this.chartSelectedLegends, baseKey, subKey)
 
     // Push the series into our options object.
     return series
@@ -455,19 +560,15 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
   showPowerAxis (selected: Record<string, boolean>) {
     return Object.keys(selected)
       .some(key =>
-        (
-          key.endsWith('#power') ||
-          key.endsWith('#speed')
-        ) &&
-        selected[key] === true
+        selected[key] === true &&
+        isDutyCycleSubKey(parseThermalColumn(key).sub)
       )
   }
 
   highlightSeries (key: string) {
-    if (this.chart && !this.loading) {
-      const seriesName = this.series
-        .map(series => series.name as string)
-        .filter(name => name === key || name.startsWith(`${key}#`))
+    if (this.chart) {
+      const seriesName = this.seriesNames
+        .filter(name => parseThermalColumn(name).sensor === key)
 
       this.chart.dispatchAction({ type: 'downplay' })
       this.chart.dispatchAction({ type: 'highlight', seriesName })
@@ -475,7 +576,7 @@ export default class ThermalChart extends Mixins(BrowserMixin) {
   }
 
   downplaySeries () {
-    if (this.chart && !this.loading) {
+    if (this.chart) {
       this.chart.dispatchAction({ type: 'downplay' })
     }
   }

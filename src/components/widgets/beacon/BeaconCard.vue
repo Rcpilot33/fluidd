@@ -95,7 +95,7 @@
         v-if="beaconModels.length === 0"
         class="mb-4"
       >
-        No existing beacon models found
+        {{ $t('app.beacon.msg.not_found') }}
       </div>
       <v-row>
         <v-col cols="6">
@@ -124,7 +124,6 @@
     </v-card-text>
 
     <save-model-dialog
-      v-if="saveDialogState.open"
       v-model="saveDialogState.open"
       :existing-name="saveDialogState.existingName"
       @save="handleModelSave"

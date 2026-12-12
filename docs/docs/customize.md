@@ -41,7 +41,7 @@ dark and light mode without using a preset.
 
 ### Custom Themes
 
-Fluidd supports custom stylesheets, background images, and logos. All custom
+Fluidd supports custom stylesheets and background images. All custom
 theming is configured through a `.fluidd-theme` folder within your printer's
 configuration directory.
 
@@ -55,12 +55,6 @@ Currently, the following file extensions are supported:
 - `.jpeg`
 - `.png`
 - `.gif`
-
-#### Custom Logo
-
-To replace the Fluidd logo in the sidebar, upload a `logo.svg` or `logo.png`
-file to the `.fluidd-theme` folder in your configuration directory. The logo
-will appear in the application bar after reloading Fluidd.
 
 #### Custom Styling
 
@@ -102,7 +96,7 @@ sensor_type: MCU
 
 Macros can also be hidden directly from the Fluidd settings by toggling their
 visibility, in order to not change their name. For full macro management
-options including categories and colors, see the [Macros](/features/macros) page.
+options including categories and colors, see the [Macros](features/macros.md) page.
 
 ![Macro settings panel with visibility toggles for each macro](/assets/images/macro_visibility.png)
 

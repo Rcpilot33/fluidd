@@ -1,6 +1,6 @@
 import Vue from 'vue'
 import type { MutationTree } from 'vuex'
-import { defaultState } from './state'
+import { createState } from './state'
 import type { HistoryState } from './types'
 
 export const mutations = {
@@ -8,7 +8,7 @@ export const mutations = {
    * Reset state
    */
   setReset (state) {
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
   },
 
   /**
@@ -18,25 +18,17 @@ export const mutations = {
     state.job_totals = payload.job_totals
   },
 
+  setResetHistoryTotals (state) {
+    state.job_totals = createState().job_totals
+  },
+
   /**
    * Applies history list
    */
   setHistoryList (state, payload: Moonraker.History.ListResponse) {
     if (payload.jobs != null) {
       state.jobs = payload.jobs
-    }
-    if (payload.count != null) {
-      state.count = payload.count
-    }
-  },
-
-  /**
-   * Adds a history item.
-   */
-  setAddHistory (state, payload: Moonraker.History.Job) {
-    if (payload) {
-      state.jobs.push(payload)
-      state.count++
+        .map(job => Object.freeze(job))
     }
   },
 
@@ -46,34 +38,79 @@ export const mutations = {
   setUpdateHistory (state, payload: Moonraker.History.Job) {
     if (payload) {
       const i = state.jobs.findIndex(job => job.job_id === payload.job_id)
+
       if (i >= 0) {
-        Vue.set(state.jobs, i, payload)
+        Vue.set(state.jobs, i, Object.freeze(payload))
+      } else {
+        state.jobs.push(Object.freeze(payload))
       }
+
+      state.unresolvedJobIds.delete(payload.job_id)
+    }
+  },
+
+  /**
+   * Updates or adds many history items in a single mutation.
+   */
+  setUpdateHistoryJobs (state, payload: Moonraker.History.Job[]) {
+    for (const job of payload) {
+      const i = state.jobs.findIndex(({ job_id }) => job_id === job.job_id)
+
+      if (i >= 0) {
+        Vue.set(state.jobs, i, Object.freeze(job))
+      } else {
+        state.jobs.push(Object.freeze(job))
+      }
+
+      state.unresolvedJobIds.delete(job.job_id)
     }
   },
 
   setClearHistoryThumbnails (state, payload: string) {
     if (payload) {
       const i = state.jobs.findIndex(job => job.job_id === payload)
+
       if (i >= 0) {
         const job = state.jobs[i]
-        Vue.set(state.jobs, i, {
+
+        Vue.set(state.jobs, i, Object.freeze({
           ...job,
           metadata: {
             ...job.metadata,
             thumbnails: []
           }
-        })
+        }))
       }
     }
   },
 
-  setDeleteJob (state, payload: string[]) {
+  setDeleteJobs (state, payload: string[]) {
     if (payload) {
-      payload.forEach((job_id) => {
-        const i = state.jobs.findIndex(job => job.job_id === job_id)
-        if (i >= 0) state.jobs.splice(i, 1)
-      })
+      for (const jobId of payload) {
+        const i = state.jobs.findIndex(job => job.job_id === jobId)
+
+        if (i >= 0) {
+          state.jobs.splice(i, 1)
+        }
+
+        state.unresolvedJobIds.add(jobId)
+      }
     }
+  },
+
+  setAddUnresolvedJobIds (state, payload: string[]) {
+    for (const jobId of payload) {
+      state.unresolvedJobIds.add(jobId)
+    }
+  },
+
+  setRemoveUnresolvedJobIds (state, payload: string[]) {
+    for (const jobId of payload) {
+      state.unresolvedJobIds.delete(jobId)
+    }
+  },
+
+  setAllLoaded (state, payload: boolean) {
+    state.allLoaded = payload
   }
 } satisfies MutationTree<HistoryState>

@@ -10,32 +10,43 @@ app:
       speed: Speed
       external: Spool Holder
       empty: Empty / Unknown
+      unit: CFS {id}
+      material: Material
+      name: Name
+      color: Color
+      remaining: Remaining
       humidity: Humidity
       auto_refill: Auto refill
     btn:
-      feed: Feed
-      retract: Retract
+      load: Load
+      unload: Unload
+      details: Details
     msg:
       unavailable: Creality device data is unavailable. Controls resume when the printer reconnects.
       no_slots: No filament slots reported by the printer.
-      select_slot: Select a filament slot, then choose Feed or Retract.
+      select_slot: Select a filament slot, then choose Load or Unload.
       pending: Command sent. Waiting for the printer; controls are temporarily locked.
       busy: Filament controls require fresh data and an idle printer.
       command_sent: Command sent to the printer.
   afc:
     AfcSettings: "AFC-Settings"
+    BedTemp: "Bed Temp"
+    BedTempSubtitle: "Bed temperature for this filament, in °C."
     BrushNozzle: "Brush Nozzle"
     BufferDisabled: "Buffer Not Active"
     BypassActive: "Filament loaded in bypass tool changes are deactivated!"
     Calibrate: "Calibrate"
     Cancel: "Cancel"
     CaptureTd: "Capture TD"
+    ClearSpoolId: "Clear assigned Spool ID"
     DebugJson: "Debug JSON"
     Detected: "Detected"
     EjectFilament: "Eject Filament"
     Ejecting: "Ejecting"
     Empty: "Empty"
     Error: "Error"
+    ExtruderTemp: "Extruder Temp"
+    ExtruderTempSubtitle: "Extruder temperature for this filament, in °C."
     FilamentForLane: "Filament for {name}"
     Functions: "Functions"
     Headline: "AFC"
@@ -44,6 +55,7 @@ app:
     Idle: "Idle"
     InfiniteSpoolDescription: "Next lane to load if {name} runs out"
     InfiniteSpoolHeadline: "Infinite Spool"
+    Initialized: "Initialized"
     LaneControls: "Lane Controls"
     LaneLoaded: "Lane Loaded"
     LaneLoadedNone: "NONE"
@@ -54,6 +66,7 @@ app:
     LoadedInLane: "Loaded in {lane}"
     Loading: "Loading"
     LoadLane: "Load Lane"
+    ManualEntry: "Manual Entry"
     Material: "Material"
     MaterialSubtitle: "For example ABS PETG PLA etc."
     Moving: "Moving"
@@ -62,8 +75,29 @@ app:
     PreExtruderSensor: "Pre-Extruder Sensor"
     PrepDetected: "Filament detected but not loaded"
     Printing: "Printing"
+    PrintStartDialog:
+      AutoMap: "Auto-map"
+      AutoMapNoLanes: "No lane with filament loaded"
+      AutoMapUnchanged: "Lanes already match the file"
+      AutoMapUnmapped: "No loaded lane left for {tools}"
+      StartJob: "Start Job"
+      Title: "AFC Lane Assignment"
+      NoLane: "No Lane"
+      NoLaneMapped: "No lane mapped to {tool}"
+      NoFilamentLoaded: "No filament loaded into {lane}"
+      FilamentTypeMismatch: "Filament material type mismatch: file requires {file},
+        lane has {lane}"
+      FilamentWeightNotEnough: "Not enough filament in lane {lane}: requires {required},
+        available {available}"
+      Question: "Do you want to start printing {filename}?"
+      QuestionWithSpool: "Do you want to start printing {filename} with the active
+        spool?"
+      SpoolId: "ID #{id}"
+      SpoolWeightRemaining: "{remaining}g remaining ({used}g used)"
+      LaneWeightRemaining: "Weight remaining {weight}g"
     RammingSensor: "Ramming Sensor"
     Restoring: "Restoring"
+    SelectTool: "Select Tool"
     SetSpool: "Set Spool"
     Settings: "Settings"
     SettingsDialog:
@@ -107,8 +141,12 @@ app:
     ShowUnit: "Show Unit \"{name}\""
     ShowUnitIcons: "Show Unit Icons"
     ShowTd1Color: "Show TD-1 Color"
+    ToolSwap: "Swapping Toolheads"
+    ToolPickup: "Picking up Toolhead"
+    ToolDock: "Docking Toolhead"
     Unloading: "Unloading"
     UnloadLane: "Unload Lane"
+    UnselectTool: "Unselect Tool"
     Weight: "Weight"
     WeightRemaining: "{weight} g remaining"
     WeightSubtitle: "The weight of the filament in grams (without spool)."
@@ -252,6 +290,11 @@ app:
     btn:
       load_current_file: Load Current File
     label:
+      color_by_fan: Fan speed (%)
+      color_by_feature: Feature type
+      color_by_speed: Speed (mm/s)
+      color_by_temp: Temperature (°C)
+      color_by_tool: Tool
       current_layer_height: Current Layer Height
       exclude_object: Exclude Object
       follow_progress: Follow progress
@@ -272,6 +315,22 @@ app:
         your system. Are you sure?
     overlay:
       drag_file_load: <strong>Drag</strong> a gcode file here to load
+    role:
+      bridge_infill: Bridge infill
+      custom: Custom
+      external_perimeter: External perimeter
+      gap_fill: Gap fill
+      internal_infill: Internal infill
+      ironing: Ironing
+      none: Unknown
+      overhang_perimeter: Overhang perimeter
+      perimeter: Perimeter
+      skirt: Skirt/Brim
+      solid_infill: Solid infill
+      support_material: Support material
+      support_material_interface: Support material interface
+      top_solid_infill: Top solid infill
+      wipe_tower: Wipe tower
   general:
     btn:
       abort: Abort
@@ -299,6 +358,7 @@ app:
       duplicate: Duplicate
       edit: Edit
       exit_layout: Exit
+      export_csv: Export CSV
       extrude: Extrude
       filter: Filter
       flip_layout: Flip layout
@@ -352,6 +412,7 @@ app:
       snooze: Snooze
       socket_reconnect: Re-Connect
       socket_refresh: Force refresh
+      socket_retry_now: Retry now
       perform_time_analysis: Perform Time Analysis
       thumbnail_size: Thumbnail size
       upload: Upload
@@ -362,8 +423,7 @@ app:
       reset_stats: Reset Stats
     error:
       app_setup_link: >-
-        Fluidd setup requirements can be found <a target="_blank"
-        href="%{url}">here.</a>
+        Fluidd setup requirements can be found <a target="_blank" href="%{url}">here</a>.
       app_warnings_found: '%{appName} warnings found.'
       components_config: >-
         Moonraker plugin configuration can be found <a target="_blank"
@@ -371,8 +431,9 @@ app:
       failed_components: >-
         Moonraker has failed plugins, please check your logs, update your configuration
         and restart Moonraker.
-      printer_powered_off: >-
-        The printer is currently powered off.<br/><br/>
+      printer_powered_off: |-
+        The printer is currently powered off.
+
         To power on the printer, please click the button on the left.
     label:
       accel_to_decel: Accel to Decel
@@ -436,6 +497,7 @@ app:
       moonraker: Moonraker
       name: Name
       new_password: New password
+      no_data: No data
       no_notifications: No notifications
       'on': 'On'
       'off': 'Off'
@@ -470,12 +532,12 @@ app:
       toolchange: Toolchange
       total: Total
       total_filament: Total filament used
-      total_filament_avg: Avg per print
+      total_filament_avg: Average per print
       total_jobs: Total print jobs
       total_print_time: Total print time
-      total_print_time_avg: Avg per print
+      total_print_time_avg: Average per print
       total_time: Total time
-      total_time_avg: Avg per print
+      total_time_avg: Average per print
       turn_device_on: Turn %{device} on
       turn_device_off: Turn %{device} off
       uncategorized: Uncategorized
@@ -502,12 +564,12 @@ app:
         %{name} Driver
     msg:
       password_changed: Password changed
-      wrong_password: Oops, something went wrong. Is your password correct?
       bed_screws_adjust: >-
         Click <b>Adjusted</b> if a significant adjustment is necessary on the current
         screw; otherwise, click <b>Accept</b> to continue.
-      welcome_back: >-
-        Welcome back.<br>Sign in below to stay in touch with your printer.
+      welcome_back: |-
+        Welcome back.
+        Sign in below to stay in touch with your printer.
       offline_ready: Fluidd is now ready to work offline.
       needs_refresh: New content available, please click the <b>Reload</b>
         button to update.
@@ -519,6 +581,10 @@ app:
       fluidd_settings_backup_failed: Failed to backup Fluidd settings!
       fluidd_settings_restore_failed: Failed to restore Fluidd settings!
       gcode_preview_failed: Failed to preview G-code file!
+      gcode_preview_truncated: G-code file is too large, only part of it is
+        previewed
+      throttled_warning: This may lead to a throttle condition and result in a
+        failed print
     simple_form:
       error:
         arrayofnums: Only numbers
@@ -577,6 +643,9 @@ app:
         no_file_preview: >-
           %{name} cannot currently be previewed.
     table:
+      footer:
+        item_range: "%{pageStart}-%{pageStop} of %{itemsLength}"
+        item_range_loaded: "%{pageStart}-%{pageStop} of %{itemsLength} loaded"
       header:
         actions: Actions
         chamber_temp: Chamber temp
@@ -682,6 +751,10 @@ app:
       confirm: Are you sure? This will clear all history, and printer statistics
       confirm_jobs: Are you sure? This will clear all jobs.
       confirm_stats: Are you sure? This will clear all stats.
+      export_failed: Failed to export the print history
+    tooltip:
+      help: Only the most recent jobs are loaded on connect. Use Load all to
+        fetch the complete history.
   job_queue:
     msg:
       confirm: Are you sure? This will clear the entire printer queue
@@ -868,6 +941,7 @@ app:
       z_adjust_values: Z Adjust values
       date_format: Date format
       time_format: Time format
+      thermal_chart_smoothing: Thermal chart smoothing
       text_sort_order: Text sort order
       drag_and_drop_functionality_for_files_and_folders: Drag-and-drop
         functionality for files and folders
@@ -929,6 +1003,9 @@ app:
       connecting: Connecting to Moonraker...
       no_connection: No Moonraker connection. Please check Moonraker status and
         / or refresh.
+      retrying_in: Unable to connect to Moonraker. Retrying in {seconds} seconds...
+      stalled: Waiting for Moonraker to respond...
+      unable_to_connect: Unable to connect to Moonraker.
   system_info:
     label:
       application: Application
@@ -956,6 +1033,7 @@ app:
       model: CPU Model
       moonraker_load: Moonraker Load
       last_stats: Last Stats
+      build_configuration: Build Configuration
       network: Network
       non_critical_connection: Non-critical connection
       processor_desc: Processor
@@ -989,11 +1067,13 @@ app:
       absolute_positioning: Absolute Positioning
       extruder_disabled: extruder disabled, below min_extrude_temp
         (%{min}<small>°C</small>)
+      extruding: Extruding
       home_xy: Home XY
       home_z: Home Z
       manual_probe: Manual Probe
       motors_off: Motors Off
       relative_positioning: Relative Positioning
+      retracting: Retracting
       select_tool: Select tool %{tool}
       tools: Tools
     label:
@@ -1015,6 +1095,40 @@ app:
         <span class="secondary--text">Assuming a</span>
         %{layerHeight} mm layer height<span class="secondary--text">,
         the</span> estimated maximum print speed is %{estimatedMaxSpeed} mm/s
+  firmware:
+    btn:
+      refresh: Refresh
+      update: Update
+      update_all: Update all
+      view: View firmware
+    label:
+      enable_notifications: Enable notifications
+      host: Klipper Service
+      host_hint: MCU firmware is compared against this version
+      loading: Checking firmware...
+      malformed_status: The firmware agent sent a status Fluidd could not read.
+      not_running: >-
+        The aldis firmware agent is not running. Start the aldis service from the Services list
+        in the Host menu.
+      restart_pending_hint: Restart Klipper from the Services list in the Host menu.
+      status_error: 'Could not read firmware status: %{message}. Refresh to try again.'
+      unknown_version: unknown
+      unsupported_api: This version of Fluidd does not support aldis API version %{version}.
+      updates_available: Firmware updates are available
+    state:
+      current: UP TO DATE
+      externally_managed: EXTERNAL
+      indeterminate: INDETERMINATE
+      not_identified: NOT IDENTIFIED
+      not_responding: NOT RESPONDING
+      unsupported_legacy: LEGACY
+      unsupported_mcu: UNSUPPORTED
+      update_available: UPDATE AVAILABLE
+    status:
+      finished: Firmware updates finished
+      lost_run: Lost track of the run; check the run log under logs/aldis.
+      updating: Updating firmware...
+    title: Firmware Updates
   version:
     btn:
       check_for_updates: Check for updates
@@ -1034,9 +1148,9 @@ app:
         {count} package | {count} packages
       up_to_date: UP TO DATE
       updates_available: Updates are available
-      old_component_version: >-
-        You are using an old version of %{name} that does not support all features
-        of Fluidd.<br>Update %{name} to at least %{version}.
+      old_component_version: |-
+        You are using an old version of %{name} that does not support all features of Fluidd.
+        Update %{name} to at least %{version}.
     status:
       finished: Updates finished
       updating: Updating...
@@ -1157,6 +1271,21 @@ app:
         Filament tracking is inactive.
         To get started, please select a spool.
       not_connected: Spoolman server not available.
+      live_updates:
+        cors: >-
+          Live updates from Spoolman aren't working. Spoolman is blocking
+          Fluidd's browser origin - check your Spoolman configuration to
+          allow it.
+        mixed_content: >-
+          Live updates from Spoolman aren't working. Fluidd is served over
+          HTTPS but the Spoolman address uses HTTP, so the browser blocks the
+          direct connection.
+        unreachable: >-
+          Live updates from Spoolman aren't working. Fluidd's browser can't
+          reach the Spoolman server directly.
+        failed: >-
+          Live updates from Spoolman aren't working. The direct connection to
+          Spoolman failed for an unknown reason.
       info:
         howto: >-
           Show your spool's QR code to the camera.
@@ -1266,6 +1395,27 @@ app:
       drying_queued: Drying queued
       drying_complete: Drying complete
       drying_cancelled: Drying cancelled
+      active: ACTIVE
+      auto: Auto
+      bypass: BYPASS
+      clog: CLOG
+      compression: Compression
+      encoder: Encoder
+      entry: Entry
+      exit: Exit
+      extruder: Extruder
+      filament_position: Filament Position
+      flow: FLOW
+      gear: Gear
+      last_error: Last Error
+      neutral: Neutral
+      pre_gate: Pre-Gate
+      status: Status
+      tangle: TANGLE
+      tension: Tension
+      tool: Tool
+      toolhead: Toolhead
+      tools: Tools
     tooltip:
       empty: Empty
       color: Color

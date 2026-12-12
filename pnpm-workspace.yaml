@@ -6,16 +6,23 @@ allowBuilds:
   vue-demi: true
 
 catalog:
-  vue: ^2.7.16
-  dompurify: ^3.4.10
-  vite: ^8.0.16
+  dompurify: ^3.4.18
   echarts: ^6.1.0
+  typescript: npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2
+  vite: ^8.3.8
+  vue: ^2.7.16
 
 overrides:
-  '@vue/tsconfig>vue': 'catalog:'
-  glob: ^13.0.6
-  'monaco-editor>dompurify': 'catalog:'
-  serialize-javascript: ^7.0.3
-  'vite-plugin-pwa>vite': 'catalog:'
-  'vue-echarts>echarts': 'catalog:'
+  dompurify: 'catalog:'
+  echarts: 'catalog:'
+  typescript: 'catalog:'
+  vite: 'catalog:'
+  vue: 'catalog:'
   '@originjs/vite-plugin-content>xlsx': '-'
+  csv-parse@<7.0.2: ^7.0.2
+  glob@>=9.0.0 <=14.0.1: ^14.0.2
+  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+
+peerDependencyRules:
+  allowedVersions:
+    '@vue/tsconfig>typescript': '*'

@@ -1,5 +1,6 @@
 import type { ActionTree } from 'vuex'
 import type { GcodePreviewState } from './types'
+import { defaultMoveStore } from './state'
 import type { RootState } from '../types'
 import type { AppFile, AppFileWithMeta } from '@/store/files/types'
 import { EventBus } from '@/eventBus'
@@ -58,8 +59,16 @@ export const actions = {
             commit('setLayers', message.layers)
             commit('setParts', message.parts)
             commit('setTools', message.tools)
+            commit('setRoles', message.roles)
+            commit('setSpeedRange', message.speedRange)
+            commit('setFanRange', message.fanRange)
+            commit('setTempRange', message.tempRange)
             commit('setBounds', message.bounds)
             commit('setParserProgress', payload.file.size)
+
+            if (message.truncated) {
+              EventBus.$emit(i18n.t('app.general.msg.gcode_preview_truncated').toString(), { type: 'warning' })
+            }
 
             if (rootState.config.uiSettings.gcodePreview.hideSinglePartBoundingBox && message.parts.length <= 1) {
               dispatch('config/saveByPath', {
@@ -96,10 +105,14 @@ export const actions = {
     }
 
     commit('setParserProgress', 0)
-    commit('setMoves', [])
+    commit('setMoves', defaultMoveStore)
     commit('setLayers', [])
     commit('setParts', [])
     commit('setTools', [])
+    commit('setRoles', [])
+    commit('setSpeedRange', null)
+    commit('setFanRange', null)
+    commit('setTempRange', null)
     commit('setBounds', null)
 
     commit('setFile', payload.file)

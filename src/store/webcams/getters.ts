@@ -1,6 +1,5 @@
 import type { GetterTree } from 'vuex'
 import type { WebcamsState } from './types'
-import type { RootState } from '../types'
 
 export const getters = {
   getWebcams: (state) => {
@@ -15,16 +14,28 @@ export const getters = {
       .filter(webcam => webcam.enabled)
   },
 
-  getVisibleWebcams: (state, getters) => {
-    const enabledWebcams: Moonraker.Webcam.Entry[] = getters.getEnabledWebcams
+  getSelectedWebcamId: (state, getters): string => {
+    const enabled: Moonraker.Webcam.Entry[] = getters.getEnabledWebcams
+    const selected = state.sessionWebcam
+    if (selected && (selected === 'all' || enabled.some(camera => camera.uid === selected))) {
+      return selected
+    }
+    const front = enabled.find(camera => camera.name?.trim().toLowerCase() === 'front')
+    if (front) return front.uid
+    return enabled.some(camera => camera.uid === state.activeWebcam) ? state.activeWebcam : 'all'
+  },
 
-    return state.activeWebcam === 'all'
+  getVisibleWebcams: (_, getters) => {
+    const enabledWebcams: Moonraker.Webcam.Entry[] = getters.getEnabledWebcams
+    const selected: string = getters.getSelectedWebcamId
+
+    return selected === 'all'
       ? enabledWebcams
       : enabledWebcams
-        .filter(webcam => webcam.uid === state.activeWebcam)
+        .filter(webcam => webcam.uid === selected)
   },
 
   getWebcamById: (state) => (id: string) => {
     return state.webcams.find(webcam => webcam.uid === id)
   }
-} satisfies GetterTree<WebcamsState, RootState>
+} satisfies GetterTree<WebcamsState, unknown>

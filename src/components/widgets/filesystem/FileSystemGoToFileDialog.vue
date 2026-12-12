@@ -65,7 +65,7 @@ export default class FileSystemGoToFileDialog extends Mixins(StateMixin) {
   search = ''
   loaded = false
 
-  get rootFiles (): Moonraker.Files.RootFile[] | undefined {
+  get rootFiles (): readonly Moonraker.Files.RootFile[] | undefined {
     return this.$typedGetters['files/getRootFiles'](this.root)
   }
 
@@ -110,9 +110,14 @@ export default class FileSystemGoToFileDialog extends Mixins(StateMixin) {
     this.open = false
   }
 
-  mounted () {
-    this.loaded = false
-    SocketActions.serverFilesList(this.root)
+  @Watch('open')
+  onOpenChanged (value: boolean) {
+    if (value) {
+      this.search = ''
+      this.loaded = false
+
+      SocketActions.serverFilesList(this.root)
+    }
   }
 }
 </script>

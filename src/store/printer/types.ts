@@ -18,10 +18,6 @@ export type PrinterStatus =
   | 'idle'
   | 'loading'
 
-export type SocketNotifyPayload = {
-  [K in keyof Klipper.PrinterState]: { key: K; payload: Klipper.PrinterState[K] }
-}[keyof Klipper.PrinterState]
-
 export interface KnownExtruder {
   name: string;
   key: Klipper.ExtruderKey;
@@ -114,6 +110,7 @@ export interface Sensor extends Partial<Klipper.TemperatureSensorState>, Partial
 export interface RunoutSensor extends Partial<Klipper.FilamentSwitchSensorState>, Partial<Klipper.FilamentMotionSensorState> {
   name: string;
   prettyName: string;
+  diameter?: number;
 }
 
 export interface Endstop {

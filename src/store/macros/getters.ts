@@ -1,6 +1,5 @@
 import type { GetterTree } from 'vuex'
 import type { Macro, MacroCategory, MacrosState } from './types'
-import type { RootState } from '../types'
 
 export const MACRO_DEFAULTS = {
   alias: '',
@@ -94,16 +93,18 @@ export const getters = {
    * Returns all macros, transformed - given a category.
    * If no category is passed, return all those that are uncategorized.
    */
-  getMacrosByCategory: (state, getters) => (categoryId?: string) => {
+  getMacrosByCategory: (state, getters, rootState) => (categoryId?: string) => {
     const id = !categoryId
       ? '0'
       : categoryId
 
     const macros: Macro[] = getters.getMacros
+    const hasCartographer = 'cartographer' in rootState.printer.printer.configfile.settings
 
     return macros
       .filter(macro => (
         !macro.name.startsWith('_') &&
+        !(hasCartographer && macro.name.toUpperCase() === 'GLOBAL_Z_OFFSETS_NO_CARTO') &&
         macro.categoryId === id
       ))
       .sort((a: Macro, b: Macro) => {
@@ -142,4 +143,4 @@ export const getters = {
 
     return categories
   }
-} satisfies GetterTree<MacrosState, RootState>
+} satisfies GetterTree<MacrosState, { printer: { printer: Klipper.PrinterState } }>

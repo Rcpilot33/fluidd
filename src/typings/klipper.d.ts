@@ -4,7 +4,7 @@ declare namespace Klipper {
 
   export type ExtruderKey = 'extruder' | `extruder${NonZeroDigit}` | `extruder${NonZeroDigit}${Digit}`
 
-  export type TmcKey = `tmc${'2130' | '2208' | '2209' | '2660' | '2240' | '5160'} ${string}`
+  export type TmcKey = `tmc${'2130' | '2208' | '2209' | '2660' | '2240' | '5160' | '5262'} ${string}`
 
   export type MmuUnitKey = `unit_${Digit}` | `unit_${NonZeroDigit}${Digit}`
 
@@ -345,6 +345,9 @@ declare namespace Klipper {
     is_active: boolean;
     Diameter: number;
     Raw: number;
+    enabled?: boolean;
+    filament_detected?: boolean;
+    flow_compensation_enabled?: boolean;
   }
 
   export interface ExtruderState {
@@ -402,6 +405,7 @@ declare namespace Klipper {
     last_stats?: Record<string, number>;
     app?: string;
     non_critical_disconnected?: boolean;
+    mcu_kconfig?: string | null;
   }
 
   export interface MotionReportState {
@@ -511,9 +515,12 @@ declare namespace Klipper {
     temperature: number | null;
   }
 
+  export type DualCarriageMode = 'INACTIVE' | 'PRIMARY' | 'COPY' | 'MIRROR'
+
   export interface DualCarriageState {
-    carriage_0: 'INACTIVE' | 'ACTIVE';
-    carriage_1: 'INACTIVE' | 'ACTIVE' | 'COPY' | 'MIRROR';
+    carriages?: Record<string, DualCarriageMode>;
+    carriage_0?: 'INACTIVE' | 'PRIMARY';
+    carriage_1?: DualCarriageMode;
   }
 
   export interface VirtualSdcardState {
@@ -742,7 +749,7 @@ declare namespace Klipper {
     num_units: number;
   }
 
-  export type AfcStateState = 'Initialized' | 'Idle' | 'Error' | 'Loading' | 'Unloading' | 'Ejecting' | 'Moving' | 'Restoring'
+  export type AfcStateState = 'Initialized' | 'Idle' | 'Error' | 'Loading' | 'Unloading' | 'Ejecting' | 'Moving' | 'Restoring' | 'ToolSwap' | 'ToolDock' | 'ToolPickup'
 
   export interface AfcState {
     current_load: string | null;
@@ -770,6 +777,7 @@ declare namespace Klipper {
     }
     led_state: boolean;
   }
+  export type AfcExtruderStatus = 'Idle' | 'Error' | 'ToolSwap' | 'ToolDock' | 'ToolPickup'
 
   export interface AfcExtruderState {
     tool_stn: number;
@@ -784,6 +792,10 @@ declare namespace Klipper {
     tool_end: string | null;
     tool_end_status: boolean;
     lanes: string[];
+    on_shuttle?: boolean;
+    is_standalone?: boolean;
+    next_pickup?: boolean;
+    status?: AfcExtruderStatus;
   }
 
   export type AfcBufferStatus = 'Unknown' | 'Advancing' | 'Trailing'
@@ -819,6 +831,7 @@ declare namespace Klipper {
     weight: number;
     filament_name?: string;
     extruder_temp: number | null;
+    bed_temp?: number | null;
     runout_lane: string | null;
     filament_status: 'In Tool' | 'Ready' | 'Prep' | 'Not Ready';
     filament_status_led: string;
@@ -1045,7 +1058,7 @@ declare namespace Klipper {
     smooth_time: number;
     heater_pin: string;
     pwm_cycle_time: number;
-    control: 'watermark' | 'pid' | 'pid-v' | 'mpc';
+    control: 'watermark' | 'pid' | 'pid_v' | 'dual_loop_pid' | 'mpc';
     max_delta?: number;
     pid_kp?: number;
     pid_ki?: number;
@@ -1796,5 +1809,22 @@ declare namespace Klipper {
   export interface AfcButtonSettings {
     pin: string;
     long_press_duration: number;
+  }
+
+  export interface AfcSpoolLaneInfo {
+    spoolId: number | undefined;
+    spool: import('@/store/spoolman/types').Spool | null;
+    color: string;
+    material: string;
+    filamentVendor: string | undefined;
+    filamentName: string | undefined;
+    remainingWeight: number | undefined;
+    fullWeight: number | undefined;
+    spoolPercent: number;
+    usedWeight: number | undefined;
+    extruderTemp: number | undefined;
+    bedTemp: number | undefined;
+    spoolUrl: string | undefined;
+    filamentLoaded: boolean | undefined;
   }
 }

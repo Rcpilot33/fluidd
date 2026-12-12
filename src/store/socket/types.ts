@@ -2,7 +2,13 @@ export interface SocketState {
   status: SocketStatus;
   acceptingNotifications: boolean;
   connectionId: number | null;
+  retry: SocketRetry | null;
+  stalled: boolean;
 }
+
+export type SocketRetry =
+  | { at: number }
+  | { held: true }
 
 export type SocketStatus =
   | 'initializing'
@@ -11,8 +17,3 @@ export type SocketStatus =
   | 'identifying'
   | 'authenticating'
   | 'ready'
-
-export interface SocketError {
-  code: number;
-  message: string;
-}

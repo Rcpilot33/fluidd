@@ -22,16 +22,7 @@ jobs:
           git fetch origin k2
           git merge-base --is-ancestor "$GITHUB_SHA" origin/k2
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: 'pnpm'
+      - uses: ./.github/actions/setup-pnpm-node
 
       - name: Verify release version
         run: node -e "if ('v' + require('./package.json').version !== process.env.GITHUB_REF_NAME) process.exit(1)"
@@ -90,7 +81,7 @@ jobs:
           body: |
             ${{ steps.changelog.outputs.changes }}
           draft: true
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-rc') }}
 
       - name: Upload Asset
         id: upload-release-asset
@@ -115,41 +106,3 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           release_id: ${{ steps.create_release.outputs.id }}
-
-  publish-web:
-    name: Deploy to Host
-    needs: build
-    if: ${{ github.repository == 'fluidd-core/fluidd' }}
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Download fluidd.zip
-        uses: actions/download-artifact@v8
-        with:
-          name: fluidd-${{ github.sha }}.zip
-          path: ./dist
-
-      - name: Prepare Deploy
-        run: |
-          cp ./server/config.json ./dist/config.json
-
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-region: us-east-1
-          role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE }}
-
-      - name: Deploy to Host
-        uses: reggionick/s3-deploy@v4
-        with:
-          folder: dist
-          bucket: ${{ secrets.S3_BUCKET_NAME }}
-          bucket-region: us-east-1
-          dist-id: ${{ secrets.CF_DISTRIBUTION_ID }}
-          delete-removed: true
-          no-cache: true
-          private: true

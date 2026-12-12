@@ -1,7 +1,7 @@
 import type { ConfigState } from './types'
 import { Globals } from '@/globals'
 
-export const defaultState = (): ConfigState => {
+export const createState = (): ConfigState => {
   return {
     apiUrl: '',
     socketUrl: '',
@@ -19,6 +19,7 @@ export const defaultState = (): ConfigState => {
         instanceName: Globals.APP_NAME,
         locale: 'en',
         chartVisible: true,
+        chartSmoothingWindow: 0,
         hideTempWaits: true,
         axis: {
           x: { inverted: false },
@@ -40,6 +41,7 @@ export const defaultState = (): ConfigState => {
         useGcodeCoords: false,
         zAdjustDistances: [0.005, 0.01, 0.025, 0.050],
         enableVersionNotifications: true,
+        enableFirmwareNotifications: false,
         confirmOnEstop: false,
         confirmOnPowerDeviceChange: false,
         confirmOnSaveConfigAndRestart: true,
@@ -118,7 +120,8 @@ export const defaultState = (): ConfigState => {
         showExtrusions: true,
         showRetractions: true,
         showParts: true,
-        followProgress: false
+        followProgress: false,
+        colorMode: 'tool'
       },
       fileSystem: {
         activeFilters: {},
@@ -168,5 +171,3 @@ export const defaultState = (): ConfigState => {
     }
   }
 }
-
-export const state = defaultState()

@@ -1,6 +1,6 @@
 import type { ServerState } from './types'
 
-export const defaultState = (): ServerState => {
+export const createState = (): ServerState => {
   return {
     info: {
       failed_components: [],
@@ -8,7 +8,12 @@ export const defaultState = (): ServerState => {
       klippy_state: 'disconnected',
       components: [],
       registered_directories: [],
-      warnings: []
+      warnings: [],
+      websocket_count: 0,
+      moonraker_version: '',
+      missing_klippy_requirements: [],
+      api_version: [],
+      api_version_string: ''
     },
     system_info: null,
     peripherals: {
@@ -32,5 +37,3 @@ export const defaultState = (): ServerState => {
     websocket_connections: null
   }
 }
-
-export const state = defaultState()

@@ -1,18 +1,43 @@
-import type { ArcMove, Move, Point } from '@/store/gcodePreview/types'
+import type { BuildLayerPathsOptions, LayerPaths, MinMax, MoveStore, Point } from '@/store/gcodePreview/types'
+import { MoveFlags } from '@/store/gcodePreview/types'
+import decimalRound from './decimal-round'
 
-type BinarySearchComparer<T> = (item: T, index: number, array: Array<T> | ReadonlyArray<T>) => number
+// PrusaSlicer's DEFAULT_RANGES_COLORS
+export const rangeColors = Object.freeze([
+  '#0B2C7A', '#135985', '#1C8891', '#04D60F', '#AAF200', '#FCF903',
+  '#F5CE0A', '#E38820', '#D16830', '#C2523C', '#942616'
+])
 
-export const binarySearch = <T>(arr: Array<T> | ReadonlyArray<T>, comp: BinarySearchComparer<T>, approx = false): number => {
-  if (arr.length <= 1) {
+const lastRangeBucket = rangeColors.length - 1
+
+// nearest of the evenly spaced rangeColors stops from min to max, like PrusaSlicer's range legend
+export const rangeBucket = (value: number, range: Readonly<MinMax> | null | undefined): number => {
+  if (!range || range.max <= range.min) {
     return 0
   }
 
-  let index = Math.floor(arr.length / 2)
-  let topBound = arr.length - 1
+  const bucket = Math.round(((value - range.min) / (range.max - range.min)) * lastRangeBucket)
+
+  return Math.min(lastRangeBucket, Math.max(0, bucket))
+}
+
+const groupPrefixes = {
+  tool: 'T',
+  role: 'R',
+  speed: 'S',
+  fan: 'F',
+  temp: 'C'
+} as const
+
+const TRAVELING = -1
+
+export const binarySearch = (length: number, comp: (index: number) => number): number => {
+  let topBound = length - 1
   let bottomBound = 0
 
   while (bottomBound <= topBound) {
-    const result = comp(arr[index], index, arr)
+    const index = (bottomBound + topBound) >> 1
+    const result = comp(index)
 
     if (result > 0) {
       bottomBound = index + 1
@@ -21,37 +46,39 @@ export const binarySearch = <T>(arr: Array<T> | ReadonlyArray<T>, comp: BinarySe
     } else {
       return index
     }
-
-    index = Math.floor((bottomBound + topBound) / 2)
   }
 
-  return approx ? index : -1
+  // -1 when the target sorts before the first entry
+  return topBound
 }
 
-function distance (a: Point, b: Point): number {
-  const diffX = Math.abs(a.x - b.x)
-  const diffY = Math.abs(a.y - b.y)
-
-  return Math.sqrt(diffX ** 2 + diffY ** 2)
+// Float32 round-trips to values like 123.44999694824219; rounding to microns
+// keeps the emitted path data short with no visible difference at preview scale
+const formatCoordinate = (value: number): number => {
+  return decimalRound(value, 3)
 }
 
-function angleBetween (a: Point, b: Point) {
-  return Math.atan2(b.y - a.y, b.x - a.x) * (180 / Math.PI)
+const RADIANS_TO_DEGREES = 180 / Math.PI
+
+const angleBetween = (fromX: number, fromY: number, toX: number, toY: number): number => {
+  return Math.atan2(toY - fromY, toX - fromX) * RADIANS_TO_DEGREES
 }
 
-function arcIJMoveToSVGPath (toolhead: Point, move: ArcMove): string {
-  const destination = {
-    x: move.x ?? toolhead.x,
-    y: move.y ?? toolhead.y
-  }
+const arcToSVGPath = (
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  i: number,
+  j: number,
+  clockwise: boolean
+): string => {
+  const centerX = fromX + i
+  const centerY = fromY + j
 
-  const center = {
-    x: toolhead.x + (move.i ?? 0),
-    y: toolhead.y + (move.j ?? 0)
-  }
+  const radius = formatCoordinate(Math.hypot(i, j))
 
-  const radius = distance(toolhead, center)
-  let angle = angleBetween(center, toolhead) - angleBetween(center, destination)
+  let angle = angleBetween(centerX, centerY, fromX, fromY) - angleBetween(centerX, centerY, toX, toY)
 
   if (angle > 180) {
     angle -= 360
@@ -59,68 +86,154 @@ function arcIJMoveToSVGPath (toolhead: Point, move: ArcMove): string {
     angle += 360
   }
 
-  switch (move.d) {
-    case 'clockwise':
-      return `A${radius},${radius},0,${+(angle < 0)},0,${destination.x},${destination.y}`
+  const x = formatCoordinate(toX)
+  const y = formatCoordinate(toY)
 
-    case 'counter-clockwise':
-      return `M${destination.x},${destination.y}` +
-        `A${radius},${radius},0,${+(angle > 0)},0,${toolhead.x},${toolhead.y}` +
-        `M${destination.x},${destination.y}`
-
-    default:
-      throw new TypeError('move has no direction')
+  if (clockwise) {
+    return `A${radius},${radius},0,${+(angle < 0)},0,${x},${y}`
   }
+
+  return `M${x},${y}` +
+    `A${radius},${radius},0,${+(angle > 0)},0,${formatCoordinate(fromX)},${formatCoordinate(fromY)}` +
+    `M${x},${y}`
 }
 
-function arcRMoveToSVGPath (toolhead: Point, move: ArcMove): string {
-  const destination = {
-    x: move.x ?? toolhead.x,
-    y: move.y ?? toolhead.y
+const moveToSVGPath = (moves: MoveStore, index: number, fromX: number, fromY: number): string => {
+  const toX = moves.x[index]
+  const toY = moves.y[index]
+  const flags = moves.flags[index]
+
+  if ((flags & MoveFlags.Arc) !== 0) {
+    return arcToSVGPath(fromX, fromY, toX, toY, moves.i[index], moves.j[index], (flags & MoveFlags.Clockwise) !== 0)
   }
 
-  const delta = {
-    x: destination.x - toolhead.x,
-    y: destination.y - toolhead.y
-  }
-
-  const r = move.r ?? 0
-  const chord = Math.hypot(delta.x, delta.y)
-
-  if (chord === 0 || chord > 2 * Math.abs(r)) {
-    return `L${destination.x},${destination.y}`
-  }
-
-  const h = Math.sqrt(r * r - (chord * chord) / 4)
-  const sign = ((r < 0) !== (move.d === 'clockwise')) ? -1 : 1
-  const i = delta.x / 2 + (sign * h * -delta.y) / chord
-  const j = delta.y / 2 + (sign * h * delta.x) / chord
-
-  return arcIJMoveToSVGPath(toolhead, { ...move, i, j })
+  return `L${formatCoordinate(toX)},${formatCoordinate(toY)}`
 }
 
-export function arcMoveToSvgPath (toolhead: Point, move: ArcMove): string {
-  if (move.plane === 'xz' || move.plane === 'yz') {
-    // G18/G19: arc lies in a vertical plane; the XY projection is not a clean
-    // SVG arc, so render as a straight line to the destination XY.
-    return `L${move.x ?? toolhead.x},${move.y ?? toolhead.y}`
+// `startMove` is the layer's anchor: the move whose endpoint is the layer start.
+// It seeds the toolhead and is drawn as a zero-length segment. Every emitted
+// `d` must start with a moveto - one starting with `L` or `A` renders nothing.
+export const buildLayerPaths = (
+  moves: MoveStore,
+  startMove: number,
+  endMove: number,
+  options?: BuildLayerPathsOptions
+): Readonly<LayerPaths> => {
+  const {
+    includeExtrusions = true,
+    includeMoves = false,
+    includeRetractions = false,
+    includeTools = false,
+    colorBy = 'tool',
+    speedRange,
+    fanRange,
+    tempRange
+  } = options ?? {}
+
+  const { x, y, tool, role, speed, fan, temp, flags: moveFlags, length } = moves
+
+  const groupPrefix = groupPrefixes[colorBy]
+
+  const startIndex = Math.min(startMove, length - 1)
+
+  let toolheadX = startIndex >= 0 ? x[startIndex] : 0
+  let toolheadY = startIndex >= 0 ? y[startIndex] : 0
+
+  const movesPath: string[] = includeMoves
+    ? [`M${formatCoordinate(toolheadX)},${formatCoordinate(toolheadY)}`]
+    : []
+  const extrusionPaths = new Map<number, string[]>()
+  const retractions: Point[] = []
+  const unretractions: Point[] = []
+
+  let activeGroup = TRAVELING
+  let currentTool = 0
+  let activePath: string[] = []
+
+  for (let index = Math.max(0, startMove); index <= endMove && index < length; index++) {
+    if (includeTools) {
+      currentTool = tool[index]
+    }
+
+    const flags = moveFlags[index]
+
+    if ((flags & MoveFlags.Extruding) !== 0) {
+      if (includeRetractions && activeGroup === TRAVELING) {
+        unretractions.push({
+          x: formatCoordinate(toolheadX),
+          y: formatCoordinate(toolheadY)
+        })
+      }
+
+      let group: number
+
+      switch (colorBy) {
+        case 'role':
+          group = role[index]
+          break
+        case 'speed':
+          group = rangeBucket(speed[index], speedRange)
+          break
+        case 'fan':
+          group = rangeBucket(fan[index], fanRange)
+          break
+        case 'temp':
+          group = rangeBucket(temp[index], tempRange)
+          break
+        default:
+          group = currentTool
+      }
+
+      if (includeExtrusions) {
+        if (activeGroup !== group) {
+          activePath = extrusionPaths.get(group) ?? []
+
+          extrusionPaths.set(group, activePath)
+          activePath.push(`M${formatCoordinate(toolheadX)},${formatCoordinate(toolheadY)}`)
+        }
+
+        activePath.push(moveToSVGPath(moves, index, toolheadX, toolheadY))
+      }
+
+      activeGroup = group
+    } else {
+      if (includeMoves) {
+        if (activeGroup !== TRAVELING) {
+          movesPath.push(`M${formatCoordinate(toolheadX)},${formatCoordinate(toolheadY)}`)
+        }
+
+        movesPath.push(moveToSVGPath(moves, index, toolheadX, toolheadY))
+      }
+
+      activeGroup = TRAVELING
+
+      if (includeRetractions && (flags & MoveFlags.Retracting) !== 0) {
+        retractions.push({
+          x: formatCoordinate(toolheadX),
+          y: formatCoordinate(toolheadY)
+        })
+      }
+    }
+
+    toolheadX = x[index]
+    toolheadY = y[index]
   }
 
-  if (move.i !== undefined || move.j !== undefined) {
-    return arcIJMoveToSVGPath(toolhead, move)
+  const extrusions: Record<string, string> = {}
+
+  for (const [group, path] of extrusionPaths) {
+    extrusions[`${groupPrefix}${group}`] = path.join('')
   }
 
-  if (move.r !== undefined) {
-    return arcRMoveToSVGPath(toolhead, move)
-  }
-
-  throw new TypeError('Move is not a valid arc')
-}
-
-export function moveToSVGPath (toolhead: Point, move: Move) {
-  return (
-    'd' in move
-      ? arcMoveToSvgPath(toolhead, move)
-      : `L${move.x ?? toolhead.x},${move.y ?? toolhead.y}`
-  )
+  return Object.freeze({
+    extrusions,
+    moves: movesPath.join(''),
+    retractions,
+    unretractions,
+    toolhead: {
+      x: formatCoordinate(toolheadX),
+      y: formatCoordinate(toolheadY)
+    },
+    tool: `T${currentTool}`
+  })
 }

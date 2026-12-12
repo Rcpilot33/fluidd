@@ -1,7 +1,7 @@
 import { markRaw } from 'vue'
 import type { MutationTree } from 'vuex'
-import { defaultState } from './state'
-import type { BBox, GcodePreviewState, Layer, Move, Part } from './types'
+import { createState } from './state'
+import type { BBox, ExtrusionRole, GcodePreviewState, Layer, MoveStore, Part, ValueRange } from './types'
 import type { AppFile, AppFileWithMeta } from '@/store/files/types'
 
 export const mutations = {
@@ -9,10 +9,10 @@ export const mutations = {
    * Reset state
    */
   setReset (state) {
-    Object.assign(state, defaultState())
+    Object.assign(state, createState())
   },
 
-  setMoves (state, payload: Move[]) {
+  setMoves (state, payload: MoveStore) {
     state.moves = Object.freeze(payload)
   },
 
@@ -28,7 +28,23 @@ export const mutations = {
     state.tools = Object.freeze(payload)
   },
 
-  setBounds (state, payload: BBox) {
+  setRoles (state, payload: ExtrusionRole[]) {
+    state.roles = Object.freeze(payload)
+  },
+
+  setSpeedRange (state, payload: ValueRange | null) {
+    state.speedRange = Object.freeze(payload)
+  },
+
+  setFanRange (state, payload: ValueRange | null) {
+    state.fanRange = Object.freeze(payload)
+  },
+
+  setTempRange (state, payload: ValueRange | null) {
+    state.tempRange = Object.freeze(payload)
+  },
+
+  setBounds (state, payload: BBox | null) {
     state.bounds = Object.freeze(payload)
   },
 

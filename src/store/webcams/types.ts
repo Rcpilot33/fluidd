@@ -1,6 +1,7 @@
 export interface WebcamsState {
   webcams: Moonraker.Webcam.Entry[];
   activeWebcam: string;
+  sessionWebcam: string | null;
 }
 
 export interface LegacyCamerasState {

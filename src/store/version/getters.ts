@@ -1,6 +1,5 @@
 import type { GetterTree } from 'vuex'
 import type { VersionInfo, VersionState } from './types'
-import type { RootState } from '../types'
 import { valid, gt } from 'semver'
 
 export const getters = {
@@ -39,11 +38,8 @@ export const getters = {
   /**
    * Returns an object indicating if any component (but system) has an update.
    */
-  hasUpdates: (state, getters, rootState) => {
-    const enableNotifications = rootState.config.uiSettings.general.enableVersionNotifications
-
+  hasUpdates: (state, getters) => {
     return (
-      enableNotifications &&
       state.status?.version_info != null &&
       Object.keys(state.status.version_info)
         .filter(name => name !== 'system')
@@ -60,6 +56,14 @@ export const getters = {
     if (versionInfo != null) {
       if ('package_count' in versionInfo) {
         return versionInfo.package_count > 0
+      }
+
+      // `git describe` versions don't compare as SemVer
+      if ('commits_behind_count' in versionInfo) {
+        return (
+          versionInfo.current_hash !== versionInfo.remote_hash &&
+          versionInfo.commits_behind_count > 0
+        )
       }
 
       if ('version' in versionInfo && 'remote_version' in versionInfo) {
@@ -113,4 +117,4 @@ export const getters = {
       }
     }
   }
-} satisfies GetterTree<VersionState, RootState>
+} satisfies GetterTree<VersionState, unknown>

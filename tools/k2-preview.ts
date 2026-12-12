@@ -22,6 +22,7 @@ store.commit('server/setServerInfo', {
   klippy_connected: true,
   components: ['k2_device']
 })
+store.commit('printer/setSocketNotify', { print_stats: { state: 'standby' } })
 const status: K2DeviceStatus = {
   connected: true,
   fans: { model: 25, case: 0, side: 65 },
@@ -29,27 +30,30 @@ const status: K2DeviceStatus = {
   pending: false,
   feed_state: 0,
   auto_refill: true,
-  slots: ['PLA', 'PLA+ 2.0', 'PETG', 'ABS', 'Hyper PLA'].map((material, index) => ({
+  slots: ['PLA', 'PETG', '', 'PETG', 'ASA'].map((material, index) => ({
     box_id: index ? 1 : 0,
     slot_id: index ? index - 1 : 0,
     external: index === 0,
     label: index ? `1${String.fromCharCode(64 + index)}` : 'Spool Holder',
     material,
-    name: '',
-    color: ['#999999', '#ed381b', '#6dff85', '#000000', '#ed381b'][index],
-    occupied: true,
-    percent: null,
-    humidity: index ? 23 : null
+    name: index && material ? 'Sunlu ' + material + ' User' : '',
+    color: ['#f9f9f9', '#000000', '#777777', '#183aff', '#000000'][index],
+    occupied: !!material,
+    percent: [null, 56, null, 93, 52][index],
+    humidity: index ? 10 : null
   }))
 }
-const unitCount = Math.min(4, Math.max(1, Number(new URLSearchParams(location.search).get('cfs')) || 1))
+const requested = new URLSearchParams(location.search).get('cfs')
+const unitCount = requested === '0' ? 0 : Math.min(4, Math.max(1, Number(requested) || 1))
+if (!unitCount) status.slots = status.slots.filter(slot => slot.external)
 const firstUnitSlots = status.slots.filter(slot => slot.box_id === 1)
 for (let boxId = 2; boxId <= unitCount; boxId++) {
   status.slots.push(...firstUnitSlots.map(slot => ({
     ...slot,
     box_id: boxId,
     label: `${boxId}${String.fromCharCode(65 + slot.slot_id)}`,
-    humidity: 23 + boxId
+    color: [['#13ce57', '', '#e8492a', '#eee'], ['#efa72e', '', '#06b5d5', '#777'], ['#a08fd1', '', '#f387be', '#32ab83']][boxId - 2][slot.slot_id],
+    humidity: 5 + 5 * boxId
   })))
 }
 const update = () => store.commit('k2Device/setStatus', structuredClone(status))
@@ -60,7 +64,8 @@ SocketActions.serverK2DeviceFan = async (fan, speed) => {
   update()
   return { sent: true }
 }
-SocketActions.serverK2DeviceFilament = async () => {
+SocketActions.serverK2DeviceFilament = async (boxId, slotId, action) => {
+  console.info('Simulated filament command', boxId, slotId, action)
   status.pending = true
   status.can_feed = false
   update()

@@ -28,9 +28,9 @@ export const actions = {
     commit('setReset')
   },
 
-  async onServerFilesGetDirectory ({ commit }, payload: ObjectWithRequest<Moonraker.Files.GetDirectoryResponse>) {
+  async onServerFilesGetDirectory ({ commit, dispatch }, payload: ObjectWithRequest<'server.files.get_directory'>) {
     const { disk_usage, files, dirs } = payload
-    const { path } = payload.__request__.params ?? {}
+    const path = payload.__request__.params?.path ?? 'gcodes'
     const [root] = path.split('/', 1)
 
     const filteredDirs = dirs
@@ -42,14 +42,26 @@ export const actions = {
 
     commit('setDiskUsage', { root, disk_usage })
     commit('setServerFilesGetDirectory', { path, content: { files, dirs: filteredDirs } })
+
+    if (root === 'gcodes') {
+      const jobIds = files
+        .map(file => (
+          'job_id' in file
+            ? file.job_id
+            : null
+        ))
+        .filter(Boolean)
+
+      dispatch('history/fetchMissingJobs', jobIds, { root: true })
+    }
   },
 
   async onServerFilesRoots ({ commit }, payload: Moonraker.Files.RootsResponse) {
     commit('setServerFilesRoots', [...payload])
   },
 
-  async onServerFilesListRoot ({ commit }, payload: ObjectWithRequest<Moonraker.Files.ListRootResponse>) {
-    const { root } = payload.__request__.params ?? {}
+  async onServerFilesListRoot ({ commit }, payload: ObjectWithRequest<'server.files.list'>) {
+    const root = payload.__request__.params?.root ?? 'gcodes'
 
     commit('setServerFilesListRoot', { root, files: [...payload] })
   },
@@ -57,17 +69,25 @@ export const actions = {
   /**
    * If we request the metadata (a file..) then we load and update here.
    */
-  async onFileMetaData ({ commit }, payload: Moonraker.Files.FileWithMetaResponse) {
+  async onFileMetaData ({ commit, dispatch, state }, payload: Moonraker.Files.FileWithMetaResponse) {
     const paths = getFilePaths(payload.filename, 'gcodes')
 
     if (!paths.filtered) {
-      // We need to update filename here as it can contain a relative path
+      const existingFile = state.pathContent[paths.rootPath]?.files
+        .find(file => file.filename === paths.filename)
+      const permissions = existingFile?.permissions ?? 'r'
+
       const file: Moonraker.Files.FileWithMeta = {
         ...payload,
-        filename: paths.filename
+        permissions,
+        filename: paths.filename,
       }
 
       commit('setFileUpdate', { paths, file })
+
+      if (file.job_id) {
+        dispatch('history/fetchMissingJobs', [file.job_id], { root: true })
+      }
     }
   },
 
@@ -75,12 +95,6 @@ export const actions = {
    * Automated notifications from moonraker.
    */
 
-  // Old notifications for backwards compat
-  async notifyCopyItem ({ dispatch }, payload: Moonraker.Files.ChangeResponse) { dispatch('notifyCreateFile', payload) },
-  async notifyMoveItem ({ dispatch }, payload: Moonraker.Files.ChangeResponse) { dispatch('notifyMoveFile', payload) },
-  async notifyUploadFile ({ dispatch }, payload: Moonraker.Files.ChangeResponse) { dispatch('notifyCreateFile', payload) },
-
-  // New notifications
   async notifyRootUpdate ({ commit }, payload: Moonraker.Files.ChangeResponse) {
     const root = payload.item.root
 
@@ -95,6 +109,10 @@ export const actions = {
     const paths = getFilePaths(payload.item.path, payload.item.root)
 
     if (!paths.filtered) {
+      const file = itemAsMoonrakerFile(payload.item, paths)
+
+      commit('setFileUpdate', { paths, file })
+
       if (
         paths.root === 'gcodes' &&
         getters.getRootProperties('gcodes').accepts.includes(paths.extension)
@@ -110,12 +128,7 @@ export const actions = {
           dispatch('gcodePreview/reset', undefined, { root: true })
         }
 
-        // For gcode files, get the metadata and the meta update will take care of the rest.
         SocketActions.serverFilesMetadata(paths.pathFilename)
-      } else {
-        const file = itemAsMoonrakerFile(payload.item, paths)
-
-        commit('setFileUpdate', { paths, file })
       }
     }
   },
@@ -135,7 +148,15 @@ export const actions = {
 
     dispatch('notifyCreateFile', { item })
 
-    dispatch('notifyDeleteFile', { item: source_item })
+    if (
+      source_item &&
+      (
+        source_item.root !== item.root ||
+        source_item.path !== item.path
+      )
+    ) {
+      dispatch('notifyDeleteFile', { item: source_item })
+    }
   },
 
   async notifyMoveDir ({ dispatch }, payload: Moonraker.Files.ChangeResponse) {
@@ -143,7 +164,15 @@ export const actions = {
 
     dispatch('notifyCreateDir', { item })
 
-    dispatch('notifyDeleteDir', { item: source_item })
+    if (
+      source_item &&
+      (
+        source_item.root !== item.root ||
+        source_item.path !== item.path
+      )
+    ) {
+      dispatch('notifyDeleteDir', { item: source_item })
+    }
   },
 
   async notifyDeleteFile ({ commit }, payload: Moonraker.Files.ChangeResponse) {
