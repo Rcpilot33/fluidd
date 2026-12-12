@@ -65,8 +65,12 @@
             <span class="k2-label">{{ label }}</span>
             <span
               class="k2-spool"
-              :class="{ 'k2-vacant': !slot?.occupied }"
-              :style="{ backgroundColor: slot?.occupied ? slot.color : undefined }"
+              aria-hidden="true"
+              :class="{
+                'k2-vacant': !slot?.occupied,
+                'k2-unknown': slot?.occupied && slot.percent == null
+              }"
+              :style="spoolStyle(slot)"
             />
             <strong>{{ slot?.occupied ? slot.material : $t('app.k2.label.empty') }}</strong>
             <span
@@ -180,7 +184,7 @@ import { Component, Mixins, Watch } from 'vue-property-decorator'
 import K2DeviceMixin from '@/mixins/k2-device'
 import { SocketActions } from '@/api/socketActions'
 import type { K2Slot } from '@/store/k2Device/types'
-import { getCfsUnits, sameFilament } from '@/util/k2-filament'
+import { getCfsUnits, sameFilament, spoolStyle } from '@/util/k2-filament'
 
 @Component
 export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
@@ -219,6 +223,8 @@ export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
   get canMove () {
     return !!this.selectedSlot && this.idle && !this.sending
   }
+
+  spoolStyle = spoolStyle
 
   selectUnit (id: number) {
     if (this.activeUnit?.id === id) return
@@ -314,13 +320,30 @@ export default class K2FilamentCard extends Mixins(K2DeviceMixin) {
   margin-bottom: 6px;
   border-width: 2px;
 }
+.k2-spool:not(.k2-vacant) {
+  background: conic-gradient(var(--k2-filament) var(--k2-remaining), var(--k2-track) 0);
+  box-shadow: inset 0 0 0 5px rgba(255, 255, 255, .13);
+}
 .k2-spool:not(.k2-vacant)::after {
   content: '';
   width: 32%;
   aspect-ratio: 1;
   background: #373737;
-  border: 1px solid #888;
+  border: 1px solid #999;
   border-radius: 50%;
+}
+.k2-spool.k2-unknown {
+  border-style: dashed;
+  background: transparent;
+}
+.k2-spool.k2-unknown::after {
+  content: '?';
+  display: grid;
+  place-items: center;
+  width: 52%;
+  font-weight: bold;
+  color: white;
+  box-shadow: 0 0 0 3px var(--k2-filament);
 }
 .k2-name, .k2-remaining { font-size: 12px; }
 .k2-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

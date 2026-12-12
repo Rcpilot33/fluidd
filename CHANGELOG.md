@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.38.3-rc.2] (2026-12-11)
+
+### K2 integration testing
+
+* Show remaining filament as a clockwise arc in the spool color. Keep the percentage label and distinguish empty slots from spools with an unknown level.
+
 ## [1.38.3-rc.1] (2026-12-11)
 
 ### K2 integration testing

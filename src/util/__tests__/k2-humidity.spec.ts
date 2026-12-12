@@ -1,5 +1,5 @@
 import { getCfsHumidity } from '../k2-humidity'
-import { getCfsUnits, sameFilament } from '@/util/k2-filament'
+import { getCfsUnits, sameFilament, spoolStyle } from '@/util/k2-filament'
 import type { K2Slot } from '@/store/k2Device/types'
 
 const slot = (boxId: number, slotId: number, humidity: number | null): K2Slot => ({
@@ -52,5 +52,28 @@ describe('CFS selection', () => {
     ]) {
       expect(sameFilament(selected, { ...selected, ...change })).toBe(false)
     }
+  })
+})
+
+describe('K2 spool levels', () => {
+  it.each([0, 9, 21, 86, 100])('uses the exact remaining percentage for %i%%', percent => {
+    expect(spoolStyle({ ...slot(1, 0, 14), percent })).toMatchObject({
+      '--k2-filament': '#ff0000',
+      '--k2-remaining': percent + '%'
+    })
+  })
+
+  it('uses contrasting tracks for dark and light filament', () => {
+    const spool = slot(1, 1, 14)
+    const track = (color: string) => spoolStyle({ ...spool, color })['--k2-track']
+    expect(track('#000000')).toBe('#afb4ba')
+    expect(track('#ffffff')).toBe('#383c41')
+  })
+
+  it('keeps the color for an unknown level and ignores stale data in an empty slot', () => {
+    const external = slot(0, 0, null)
+    expect(spoolStyle(external)).toMatchObject({ '--k2-filament': '#ff0000', '--k2-remaining': '0%' })
+    expect(spoolStyle({ ...external, occupied: false, percent: 90 })).toEqual({})
+    expect(spoolStyle()).toEqual({})
   })
 })

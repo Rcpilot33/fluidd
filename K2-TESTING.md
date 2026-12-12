@@ -1,6 +1,6 @@
 # K2 dashboard and settings consolidation
 
-Use Fluidd branch `k2-integration-testing` for the v1.38.3-rc.1 candidate based
+Use Fluidd branch `k2-integration-testing` for the v1.38.3-rc.2 candidate based
 on upstream v1.38.2. The production Fluidd branch is `k2`.
 
 The complete UI includes Bed Assist, Global Carto Scan/Touch, Global No-Carto,
@@ -30,8 +30,9 @@ For a development-only preview using simulated data and commands:
 pnpm run dev
 ```
 
-Open `/tools/k2-preview.html?cfs=4` on that development server. Set `cfs` to 0 through 4. The preview never
-connects to a printer. Its source and sample data are not in the production entry.
+Open `/tools/k2-preview.html?cfs=4` on that development server. Set `cfs` to 0 through 4.
+Use `?cfs=1&theme=light` for a light-mode preview of 86%, 9% and 21% remaining.
+The preview never connects to a printer. Its source and sample data are not in the production entry.
 
 ## Install and test
 

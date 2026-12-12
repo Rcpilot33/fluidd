@@ -14,7 +14,8 @@ import type { K2DeviceStatus } from '@/store/k2Device/types'
 
 Vue.use(FiltersPlugin)
 Vue.config.productionTip = false
-vuetify.framework.theme.dark = true
+const params = new URLSearchParams(location.search)
+vuetify.framework.theme.dark = params.get('theme') !== 'light'
 store.commit('socket/setStatus', 'ready')
 store.commit('server/setServerInfo', {
   ...store.state.server.info,
@@ -43,9 +44,19 @@ const status: K2DeviceStatus = {
     humidity: index ? 10 : null
   }))
 }
-const requested = new URLSearchParams(location.search).get('cfs')
+const requested = params.get('cfs')
 const unitCount = requested === '0' ? 0 : Math.min(4, Math.max(1, Number(requested) || 1))
 if (!unitCount) status.slots = status.slots.filter(slot => slot.external)
+if (unitCount === 1) {
+  status.slots.forEach((slot, i) => {
+    slot.material = ['', 'ASA', 'Hyper-PLA', 'PETG-HS', ''][i]
+    slot.occupied = !!slot.material
+    slot.name = ['', 'iSanmate ASA User', 'Creality Hyper-PLA User', 'Sunlu PETG-HS User', ''][i]
+    slot.color = ['', '#ff0000', '#000000', '#ff0000', ''][i]
+    slot.percent = [null, 86, 9, 21, null][i]
+    slot.humidity = slot.external ? null : 14
+  })
+}
 const firstUnitSlots = status.slots.filter(slot => slot.box_id === 1)
 for (let boxId = 2; boxId <= unitCount; boxId++) {
   status.slots.push(...firstUnitSlots.map(slot => ({
